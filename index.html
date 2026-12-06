@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ProjectFlow - Гант + Канбан</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .header h1 {
+            font-size: 26px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header-controls {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .view-switcher {
+            display: flex;
+            gap: 5px;
+            background: rgba(255,255,255,0.2);
+            padding: 5px;
+            border-radius: 10px;
+        }
+
+        .view-btn {
+            padding: 10px 20px;
+            border: none;
+            background: transparent;
+            color: white;
+            cursor: pointer;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+
+        .view-btn.active {
+            background: white;
+            color: #667eea;
+        }
+
+        .project-start-picker {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(255,255,255,0.2);
+            padding: 8px 15px;
+            border-radius: 10px;
+        }
+
+        .project-start-picker label {
+            font-size: 13px;
+            color: white;
+        }
+
+        .project-start-picker input {
+            padding: 6px 10px;
+            border: none;
+            border-radius: 6px;
+            font-size: 13px;
+            background: white;
+            color: #333;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .stats-bar {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+        }
+
+        .stat-card {
+            color: white;
+            padding: 18px 25px;
+            border-radius: 12px;
+            flex: 1;
+            min-width: 150px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .stat-card .stat-value {
+            font-size: 32px;
+            font-weight: 700;
+        }
+
+        .stat-card .stat-label {
+            font-size: 13px;
+            opacity: 0.95;
+            margin-top: 4px;
+        }
+
+        .stat-card.purple { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .stat-card.yellow { background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%); color: #333; }
+        .stat-card.blue { background: linear-gradient(135deg, #4a90e2 0%, #6ba3e8 100%); }
+        .stat-card.green { background: linear-gradient(135deg, #50c878 0%, #6dd591 100%); }
+
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+        }
+
+        .btn-secondary {
+            background: #e0e0e0;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #d0d0d0;
+        }
+
+        .btn-danger {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #c0392b;
+        }
+
+        .legend {
+            display: flex;
+            gap: 20px;
+            padding: 12px 18px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 12px;
+            border-radius: 3px;
+        }
+
+        .legend-color.plan {
+            background: repeating-linear-gradient(45deg, #ffd700, #ffd700 3px, #ffed4e 3px, #ffed4e 6px);
+            border: 1px solid #e6c200;
+        }
+
+        .legend-color.fact { background: #4a90e2; }
+        .legend-color.done { background: #50c878; }
+        .legend-color.weekend { background: #fff5f5; border: 1px solid #ffcccc; }
+
+        /* Диаграмма Ганта */
+        .gantt-chart { display: none; }
+        .gantt-chart.active { display: block; }
+
+        .gantt-wrapper {
+            min-width: 1200px;
+            overflow-x: auto;
+        }
+
+        .gantt-header {
+            display: grid;
+            grid-template-columns: 320px repeat(30, 40px);
+            gap: 1px;
+            margin-bottom: 5px;
+            font-weight: 600;
+            font-size: 11px;
+            color: #666;
+        }
+
+        .gantt-task-name-header {
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 5px 0 0 5px;
+            display: flex;
+            align-items: center;
+        }
+
+        .gantt-day-header {
+            padding: 8px 2px;
+            text-align: center;
+            background: #f8f9fa;
+            border-radius: 3px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .gantt-day-header .day-num {
+            font-size: 13px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .gantt-day-header .day-month {
+            font-size: 9px;
+            color: #999;
+        }
+
+        .gantt-day-header.weekend {
+            background: #ffe8e8;
+        }
+
+        .gantt-day-header.weekend .day-num {
+            color: #e74c3c;
+        }
+
+        .gantt-row {
+            display: grid;
+            grid-template-columns: 320px repeat(30, 40px);
+            gap: 1px;
+            margin-bottom: 5px;
+            align-items: center;
+            position: relative;
+        }
+
+        .gantt-task-label {
+            padding: 12px 10px;
+            background: #f8f9fa;
+            border-radius: 5px;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 13px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .task-priority {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #667eea;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        .task-status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .status-planned { background: #ffd700; }
+        .status-progress { background: #4a90e2; }
+        .status-done { background: #50c878; }
+
+        .gantt-cell {
+            height: 50px;
+            background: #fafafa;
+            position: relative;
+        }
+
+        .gantt-cell.weekend { background: #fff5f5; }
+        .gantt-cell.today {
+            background: #e8f4ff;
+            border: 1px dashed #4a90e2;
+        }
+
+        .gantt-bar {
+            position: absolute;
+            height: 14px;
+            border-radius: 3px;
+            cursor: pointer;
+            transition: all 0.2s;
+            z-index: 3;
+        }
+
+        .gantt-bar:hover {
+            transform: scaleY(1.4);
+            z-index: 4;
+        }
+
+        .bar-plan {
+            background: repeating-linear-gradient(45deg, #ffd700, #ffd700 3px, #ffed4e 3px, #ffed4e 6px);
+            border: 1px solid #e6c200;
+            top: 6px;
+        }
+
+        .bar-fact {
+            background: linear-gradient(135deg, #4a90e2 0%, #6ba3e8 100%);
+            top: 24px;
+        }
+
+        .bar-done {
+            background: linear-gradient(135deg, #50c878 0%, #6dd591 100%);
+            top: 24px;
+        }
+
+        .gantt-bar-label {
+            position: absolute;
+            top: 42px;
+            left: 2px;
+            font-size: 9px;
+            color: #666;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 100%;
+            z-index: 2;
+        }
+
+        /* Доска Канбан */
+        .kanban-board { display: none; }
+        .kanban-board.active {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+
+        .kanban-column {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 20px;
+            min-height: 600px;
+        }
+
+        .kanban-column-header {
+            font-size: 17px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 3px solid;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .column-todo .kanban-column-header { border-color: #ffd700; color: #b8860b; }
+        .column-progress .kanban-column-header { border-color: #4a90e2; color: #2c5aa0; }
+        .column-done .kanban-column-header { border-color: #50c878; color: #2d7a4a; }
+
+        .task-count {
+            background: rgba(0,0,0,0.1);
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 13px;
+        }
+
+        .kanban-task {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            cursor: move;
+            transition: all 0.3s;
+            border-left: 4px solid;
+            position: relative;
+        }
+
+        .kanban-task:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .kanban-task.dragging {
+            opacity: 0.5;
+            transform: rotate(3deg);
+        }
+
+        .task-todo { border-left-color: #ffd700; }
+        .task-progress { border-left-color: #4a90e2; }
+        .task-done { border-left-color: #50c878; }
+
+        .task-header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 10px;
+        }
+
+        .task-title {
+            font-weight: 600;
+            color: #333;
+            flex: 1;
+            font-size: 14px;
+            line-height: 1.3;
+        }
+
+        .task-priority-badge {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #667eea;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: 700;
+            flex-shrink: 0;
+            margin-left: 8px;
+        }
+
+        /* Мини-диаграмма Ганта на карточке */
+        .task-timeline {
+            margin: 12px 0;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+
+        .timeline-label {
+            font-size: 10px;
+            color: #999;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .timeline-bar-container {
+            position: relative;
+            height: 20px;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 8px;
+            border: 1px solid #e0e0e0;
+        }
+
+        .timeline-bar {
+            position: absolute;
+            height: 100%;
+            border-radius: 8px;
+            transition: all 0.3s;
+        }
+
+        .timeline-bar.plan {
+            background: repeating-linear-gradient(45deg, #ffd700, #ffd700 3px, #ffed4e 3px, #ffed4e 6px);
+            border: 1px solid #e6c200;
+            top: 0;
+            height: 50%;
+        }
+
+        .timeline-bar.fact {
+            background: linear-gradient(135deg, #4a90e2 0%, #6ba3e8 100%);
+            bottom: 0;
+            height: 50%;
+        }
+
+        .timeline-bar.done {
+            background: linear-gradient(135deg, #50c878 0%, #6dd591 100%);
+            bottom: 0;
+            height: 50%;
+        }
+
+        .timeline-dates {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            color: #666;
+        }
+
+        .timeline-legend {
+            display: flex;
+            gap: 12px;
+            margin-top: 6px;
+            font-size: 9px;
+            color: #999;
+        }
+
+        .timeline-legend-item {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .timeline-legend-color {
+            width: 12px;
+            height: 6px;
+            border-radius: 2px;
+        }
+
+        .timeline-legend-color.plan {
+            background: repeating-linear-gradient(45deg, #ffd700, #ffd700 2px, #ffed4e 2px, #ffed4e 4px);
+            border: 1px solid #e6c200;
+        }
+
+        .timeline-legend-color.fact { background: #4a90e2; }
+        .timeline-legend-color.done { background: #50c878; }
+
+        .task-meta-row {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+            font-size: 11px;
+            color: #999;
+            flex-wrap: wrap;
+        }
+
+        .task-meta-item {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .task-actions {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            display: none;
+            gap: 5px;
+        }
+
+        .kanban-task:hover .task-actions {
+            display: flex;
+        }
+
+        .task-action-btn {
+            width: 24px;
+            height: 24px;
+            border: none;
+            background: #f0f0f0;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .task-action-btn:hover {
+            background: #e0e0e0;
+        }
+
+        .task-action-btn.delete:hover {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .add-task-btn {
+            width: 100%;
+            padding: 12px;
+            border: 2px dashed #ddd;
+            background: transparent;
+            border-radius: 10px;
+            cursor: pointer;
+            color: #666;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+
+        .add-task-btn:hover {
+            border-color: #667eea;
+            color: #667eea;
+            background: rgba(102, 126, 234, 0.05);
+        }
+
+        /* Модальное окно */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            width: 100%;
+            max-width: 550px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            font-size: 22px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #999;
+        }
+
+        .modal-close:hover {
+            color: #333;
+        }
+
+        .form-section {
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .form-section-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #667eea;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 12px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 500;
+            color: #333;
+            font-size: 13px;
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .form-group input[type="checkbox"] {
+            width: auto;
+            margin-right: 8px;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            font-weight: 400 !important;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 20px;
+        }
+
+        .overdue {
+            color: #e74c3c !important;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 ProjectFlow</h1>
+            <div class="header-controls">
+                <div class="project-start-picker">
+                    <label>📅 Старт проекта:</label>
+                    <input type="date" id="projectStartDate">
+                </div>
+                <div class="view-switcher">
+                    <button class="view-btn active" onclick="switchView('gantt')">Диаграмма Ганта</button>
+                    <button class="view-btn" onclick="switchView('kanban')">Доска Канбан</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="content">
+            <div class="stats-bar" id="statsBar"></div>
+
+            <!-- Диаграмма Ганта -->
+            <div class="gantt-chart active" id="ganttChart">
+                <div class="toolbar">
+                    <button class="btn btn-primary" onclick="openModal()">+ Добавить задачу</button>
+                    <div class="legend">
+                        <div class="legend-item">
+                            <div class="legend-color plan"></div>
+                            <span>План</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color fact"></div>
+                            <span>Факт (в работе)</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color done"></div>
+                            <span>Выполнено</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="legend-color weekend"></div>
+                            <span>Выходные</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="gantt-wrapper" id="ganttContent"></div>
+            </div>
+
+            <!-- Доска Канбан -->
+            <div class="kanban-board" id="kanbanBoard">
+                <div class="kanban-column column-todo">
+                    <div class="kanban-column-header">
+                        <span>📋 To Do (План)</span>
+                        <span class="task-count" id="todoCount">0</span>
+                    </div>
+                    <div id="todoTasks"></div>
+                    <button class="add-task-btn" onclick="openModal()">+ Добавить задачу</button>
+                </div>
+                <div class="kanban-column column-progress">
+                    <div class="kanban-column-header">
+                        <span>⚙️ In Progress (Факт)</span>
+                        <span class="task-count" id="progressCount">0</span>
+                    </div>
+                    <div id="progressTasks"></div>
+                </div>
+                <div class="kanban-column column-done">
+                    <div class="kanban-column-header">
+                        <span>✅ Done</span>
+                        <span class="task-count" id="doneCount">0</span>
+                    </div>
+                    <div id="doneTasks"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно -->
+    <div class="modal" id="taskModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span id="modalTitle">Новая задача</span>
+                <button class="modal-close" onclick="closeModal()">×</button>
+            </div>
+            <form id="taskForm">
+                <input type="hidden" id="taskId">
+                
+                <div class="form-section">
+                    <div class="form-section-title">Основное</div>
+                    <div class="form-group">
+                        <label>Название задачи *</label>
+                        <input type="text" id="taskTitle" required>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Очередность (приоритет) *</label>
+                            <input type="number" id="taskPriority" min="1" value="1" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Статус</label>
+                            <select id="taskStatus">
+                                <option value="todo">To Do (План)</option>
+                                <option value="progress">In Progress (Факт)</option>
+                                <option value="done">Done (Выполнено)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <div class="form-section-title">📅 Плановые сроки</div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>План начала *</label>
+                            <input type="date" id="taskPlanStart" required>
+                        </div>
+                        <div class="form-group">
+                            <label>План окончания *</label>
+                            <input type="date" id="taskPlanEnd" required>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <div class="form-section-title">⚙️ Фактические сроки</div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Факт начала</label>
+                            <input type="date" id="taskFactStart">
+                        </div>
+                        <div class="form-group">
+                            <label>Факт окончания</label>
+                            <input type="date" id="taskFactEnd">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <div class="form-section-title">Настройки</div>
+                    <div class="form-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="taskSkipWeekends" checked>
+                            Не учитывать выходные дни при расчёте
+                        </label>
+                    </div>
+                </div>
+
+                <div class="modal-buttons">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal()">Отмена</button>
+                    <button type="button" class="btn btn-danger" id="deleteBtn" onclick="deleteTask()" style="display:none;">Удалить</button>
+                    <button type="submit" class="btn btn-primary">Сохранить</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('projectStartDate').value = today;
+
+        let tasks = [
+            { id: 1, title: 'Анализ требований', priority: 1, planStart: '2026-12-01', planEnd: '2026-12-05', factStart: '2026-12-01', factEnd: '2026-12-05', status: 'done', skipWeekends: true },
+            { id: 2, title: 'Дизайн интерфейса', priority: 2, planStart: '2026-12-03', planEnd: '2026-12-10', factStart: '2026-12-04', factEnd: null, status: 'progress', skipWeekends: true },
+            { id: 3, title: 'Разработка фронтенда', priority: 3, planStart: '2026-12-08', planEnd: '2026-12-18', factStart: null, factEnd: null, status: 'todo', skipWeekends: true },
+            { id: 4, title: 'Разработка бэкенда', priority: 4, planStart: '2026-12-10', planEnd: '2026-12-20', factStart: null, factEnd: null, status: 'todo', skipWeekends: false },
+            { id: 5, title: 'Тестирование', priority: 5, planStart: '2026-12-15', planEnd: '2026-12-22', factStart: null, factEnd: null, status: 'todo', skipWeekends: true },
+            { id: 6, title: 'Деплой', priority: 6, planStart: '2026-12-20', planEnd: '2026-12-23', factStart: null, factEnd: null, status: 'todo', skipWeekends: true }
+        ];
+
+        let nextId = 7;
+
+        function isWeekend(dateStr) {
+            const date = new Date(dateStr);
+            const day = date.getDay();
+            return day === 0 || day === 6;
+        }
+
+        function formatDate(dateStr) {
+            if (!dateStr) return '—';
+            const date = new Date(dateStr);
+            return `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}`;
+        }
+
+        function formatDateFull(dateStr) {
+            if (!dateStr) return '—';
+            const date = new Date(dateStr);
+            const months = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+            return `${String(date.getDate()).padStart(2, '0')} ${months[date.getMonth()]}`;
+        }
+
+        function addDays(dateStr, days, skipWeekends) {
+            const date = new Date(dateStr);
+            let added = 0;
+            while (added < days) {
+                date.setDate(date.getDate() + 1);
+                if (skipWeekends && isWeekend(date.toISOString().split('T')[0])) continue;
+                added++;
+            }
+            return date.toISOString().split('T')[0];
+        }
+
+        function daysBetween(startStr, endStr, skipWeekends) {
+            const start = new Date(startStr);
+            const end = new Date(endStr);
+            let count = 0;
+            const current = new Date(start);
+            while (current <= end) {
+                if (!skipWeekends || !isWeekend(current.toISOString().split('T')[0])) count++;
+                current.setDate(current.getDate() + 1);
+            }
+            return count;
+        }
+
+        function switchView(view) {
+            document.querySelectorAll('.view-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.gantt-chart, .kanban-board').forEach(el => el.classList.remove('active'));
+            
+            if (view === 'gantt') {
+                document.querySelector('.view-btn:first-child').classList.add('active');
+                document.getElementById('ganttChart').classList.add('active');
+                renderGantt();
+            } else {
+                document.querySelector('.view-btn:last-child').classList.add('active');
+                document.getElementById('kanbanBoard').classList.add('active');
+                renderKanban();
+            }
+            renderStats();
+        }
+
+        function renderStats() {
+            const total = tasks.length;
+            const todo = tasks.filter(t => t.status === 'todo').length;
+            const progress = tasks.filter(t => t.status === 'progress').length;
+            const done = tasks.filter(t => t.status === 'done').length;
+
+            document.getElementById('statsBar').innerHTML = `
+                <div class="stat-card purple">
+                    <div class="stat-value">${total}</div>
+                    <div class="stat-label">Всего задач</div>
+                </div>
+                <div class="stat-card yellow">
+                    <div class="stat-value">${todo}</div>
+                    <div class="stat-label">В плане (To Do)</div>
+                </div>
+                <div class="stat-card blue">
+                    <div class="stat-value">${progress}</div>
+                    <div class="stat-label">В работе (Факт)</div>
+                </div>
+                <div class="stat-card green">
+                    <div class="stat-value">${done}</div>
+                    <div class="stat-label">Выполнено</div>
+                </div>
+            `;
+        }
+
+        function renderGantt() {
+            const ganttContent = document.getElementById('ganttContent');
+            const projectStart = document.getElementById('projectStartDate').value || today;
+            const startDate = new Date(projectStart);
+            const days = 30;
+            
+            const sortedTasks = [...tasks].sort((a, b) => a.priority - b.priority);
+
+            let html = '<div class="gantt-header"><div class="gantt-task-name-header">Задача (приоритет)</div>';
+            for (let i = 0; i < days; i++) {
+                const date = new Date(startDate);
+                date.setDate(date.getDate() + i);
+                const dateStr = date.toISOString().split('T')[0];
+                const isWknd = isWeekend(dateStr);
+                const isToday = dateStr === today;
+                const classes = [];
+                if (isWknd) classes.push('weekend');
+                html += `<div class="gantt-day-header ${classes.join(' ')}">
+                    <span class="day-num">${date.getDate()}</span>
+                    <span class="day-month">${formatDateFull(dateStr).split(' ')[1]}</span>
+                </div>`;
+            }
+            html += '</div>';
+
+            sortedTasks.forEach(task => {
+                html += '<div class="gantt-row">';
+                const statusClass = `status-${task.status}`;
+                html += `<div class="gantt-task-label">
+                    <div class="task-priority">${task.priority}</div>
+                    <div class="task-status-dot ${statusClass}"></div>
+                    <span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${task.title}</span>
+                </div>`;
+                
+                for (let i = 0; i < days; i++) {
+                    const date = new Date(startDate);
+                    date.setDate(date.getDate() + i);
+                    const dateStr = date.toISOString().split('T')[0];
+                    const isWknd = isWeekend(dateStr);
+                    const isToday = dateStr === today;
+                    const classes = ['gantt-cell'];
+                    if (isWknd) classes.push('weekend');
+                    if (isToday) classes.push('today');
+                    html += `<div class="${classes.join(' ')}"></div>`;
+                }
+                html += '</div>';
+            });
+
+            ganttContent.innerHTML = html;
+
+            const rows = document.querySelectorAll('.gantt-row');
+            sortedTasks.forEach((task, index) => {
+                const row = rows[index];
+                if (!row) return;
+
+                const planStartOffset = Math.floor((new Date(task.planStart) - startDate) / (1000 * 60 * 60 * 24));
+                const planDuration = daysBetween(task.planStart, task.planEnd, task.skipWeekends);
+                const cellWidth = 40;
+                const gap = 1;
+                
+                if (planStartOffset >= 0 && planStartOffset < days) {
+                    const planBar = document.createElement('div');
+                    planBar.className = 'gantt-bar bar-plan';
+                    planBar.style.left = `${planStartOffset * (cellWidth + gap) + 2}px`;
+                    planBar.style.width = `${planDuration * (cellWidth + gap) - 4}px`;
+                    planBar.title = `План: ${formatDate(task.planStart)} — ${formatDate(task.planEnd)}`;
+                    row.appendChild(planBar);
+                }
+
+                const factStart = task.factStart || task.planStart;
+                const factEnd = task.factEnd || (task.status === 'progress' ? today : task.planEnd);
+                const factStartOffset = Math.floor((new Date(factStart) - startDate) / (1000 * 60 * 60 * 24));
+                const factDuration = daysBetween(factStart, factEnd, task.skipWeekends);
+
+                if (factStartOffset >= 0 && factStartOffset < days) {
+                    const factBar = document.createElement('div');
+                    factBar.className = `gantt-bar ${task.status === 'done' ? 'bar-done' : 'bar-fact'}`;
+                    factBar.style.left = `${factStartOffset * (cellWidth + gap) + 2}px`;
+                    factBar.style.width = `${factDuration * (cellWidth + gap) - 4}px`;
+                    factBar.title = `Факт: ${formatDate(factStart)} — ${formatDate(factEnd)}`;
+                    row.appendChild(factBar);
+                }
+            });
+        }
+
+        function renderKanban() {
+            const todoTasks = document.getElementById('todoTasks');
+            const progressTasks = document.getElementById('progressTasks');
+            const doneTasks = document.getElementById('doneTasks');
+            
+            todoTasks.innerHTML = '';
+            progressTasks.innerHTML = '';
+            doneTasks.innerHTML = '';
+
+            const sortedTasks = [...tasks].sort((a, b) => a.priority - b.priority);
+            let todoCount = 0, progressCount = 0, doneCount = 0;
+
+            sortedTasks.forEach(task => {
+                const taskEl = createTaskElement(task);
+                
+                if (task.status === 'todo') {
+                    todoTasks.appendChild(taskEl);
+                    todoCount++;
+                } else if (task.status === 'progress') {
+                    progressTasks.appendChild(taskEl);
+                    progressCount++;
+                } else if (task.status === 'done') {
+                    doneTasks.appendChild(taskEl);
+                    doneCount++;
+                }
+            });
+
+            document.getElementById('todoCount').textContent = todoCount;
+            document.getElementById('progressCount').textContent = progressCount;
+            document.getElementById('doneCount').textContent = doneCount;
+
+            initDragAndDrop();
+        }
+
+        function createTaskElement(task) {
+            const div = document.createElement('div');
+            div.className = `kanban-task task-${task.status}`;
+            div.draggable = true;
+            div.dataset.taskId = task.id;
+            
+            const isOverdue = task.planEnd && new Date(task.planEnd) < new Date(today) && task.status !== 'done';
+            const overdueClass = isOverdue ? 'overdue' : '';
+            
+            // Вычисляем позиции для мини-таймлайна
+            const allStart = new Date(Math.min(new Date(task.planStart), new Date(task.factStart || task.planStart)));
+            const allEnd = new Date(Math.max(new Date(task.planEnd), new Date(task.factEnd || task.planEnd)));
+            const totalDuration = (allEnd - allStart) / (1000 * 60 * 60 * 24);
+            
+            const planStartOffset = ((new Date(task.planStart) - allStart) / (1000 * 60 * 60 * 24)) / totalDuration * 100;
+            const planWidth = ((new Date(task.planEnd) - new Date(task.planStart)) / (1000 * 60 * 60 * 24)) / totalDuration * 100;
+            
+            const factStart = task.factStart || task.planStart;
+            const factEnd = task.factEnd || (task.status === 'progress' ? today : task.planEnd);
+            const factStartOffset = ((new Date(factStart) - allStart) / (1000 * 60 * 60 * 24)) / totalDuration * 100;
+            const factWidth = ((new Date(factEnd) - new Date(factStart)) / (1000 * 60 * 60 * 24)) / totalDuration * 100;
+            
+            div.innerHTML = `
+                <div class="task-actions">
+                    <button class="task-action-btn" onclick="editTask(${task.id})" title="Редактировать">✏️</button>
+                    <button class="task-action-btn delete" onclick="deleteTaskById(${task.id})" title="Удалить">🗑️</button>
+                </div>
+                <div class="task-header-row">
+                    <div class="task-title">${task.title}</div>
+                    <div class="task-priority-badge">#${task.priority}</div>
+                </div>
+                
+                <div class="task-timeline">
+                    <div class="timeline-label">План vs Факт</div>
+                    <div class="timeline-bar-container">
+                        <div class="timeline-bar plan" style="left: ${planStartOffset}%; width: ${planWidth}%;"></div>
+                        <div class="timeline-bar ${task.status === 'done' ? 'done' : 'fact'}" style="left: ${factStartOffset}%; width: ${factWidth}%;"></div>
+                    </div>
+                    <div class="timeline-dates">
+                        <span class="${overdueClass}">${formatDate(task.planStart)} → ${formatDate(task.planEnd)}</span>
+                        <span>${formatDate(factStart)} → ${formatDate(factEnd)}</span>
+                    </div>
+                    <div class="timeline-legend">
+                        <div class="timeline-legend-item">
+                            <div class="timeline-legend-color plan"></div>
+                            <span>План</span>
+                        </div>
+                        <div class="timeline-legend-item">
+                            <div class="timeline-legend-color ${task.status === 'done' ? 'done' : 'fact'}"></div>
+                            <span>${task.status === 'done' ? 'Выполнено' : 'Факт'}</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="task-meta-row">
+                    <span class="task-meta-item">${task.skipWeekends ? '📅 Без вых.' : '📅 С вых.'}</span>
+                    <span class="task-meta-item">⏱ ${daysBetween(task.planStart, task.planEnd, task.skipWeekends)} дн.</span>
+                </div>
+            `;
+            
+            return div;
+        }
+
+        function initDragAndDrop() {
+            const tasks = document.querySelectorAll('.kanban-task');
+            const columns = document.querySelectorAll('.kanban-column');
+
+            tasks.forEach(task => {
+                task.addEventListener('dragstart', (e) => {
+                    task.classList.add('dragging');
+                    e.dataTransfer.setData('text/plain', task.dataset.taskId);
+                });
+
+                task.addEventListener('dragend', () => {
+                    task.classList.remove('dragging');
+                });
+            });
+
+            columns.forEach(column => {
+                column.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                });
+
+                column.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    const taskId = parseInt(e.dataTransfer.getData('text/plain'));
+                    const newStatus = column.classList.contains('column-todo') ? 'todo' :
+                                     column.classList.contains('column-progress') ? 'progress' : 'done';
+                    updateTaskStatus(taskId, newStatus);
+                });
+            });
+        }
+
+        function updateTaskStatus(taskId, newStatus) {
+            const task = tasks.find(t => t.id === taskId);
+            if (task) {
+                task.status = newStatus;
+                if (newStatus === 'progress' && !task.factStart) {
+                    task.factStart = today;
+                }
+                if (newStatus === 'done' && !task.factEnd) {
+                    task.factEnd = today;
+                }
+                renderKanban();
+                renderGantt();
+                renderStats();
+            }
+        }
+
+        function openModal(taskId = null) {
+            const modal = document.getElementById('taskModal');
+            const form = document.getElementById('taskForm');
+            const deleteBtn = document.getElementById('deleteBtn');
+            const modalTitle = document.getElementById('modalTitle');
+            
+            form.reset();
+            document.getElementById('taskId').value = '';
+            
+            if (taskId) {
+                const task = tasks.find(t => t.id === taskId);
+                if (task) {
+                    modalTitle.textContent = 'Редактировать задачу';
+                    document.getElementById('taskId').value = task.id;
+                    document.getElementById('taskTitle').value = task.title;
+                    document.getElementById('taskPriority').value = task.priority;
+                    document.getElementById('taskStatus').value = task.status;
+                    document.getElementById('taskPlanStart').value = task.planStart;
+                    document.getElementById('taskPlanEnd').value = task.planEnd;
+                    document.getElementById('taskFactStart').value = task.factStart || '';
+                    document.getElementById('taskFactEnd').value = task.factEnd || '';
+                    document.getElementById('taskSkipWeekends').checked = task.skipWeekends;
+                    deleteBtn.style.display = 'inline-block';
+                }
+            } else {
+                modalTitle.textContent = 'Новая задача';
+                document.getElementById('taskPlanStart').value = today;
+                document.getElementById('taskPlanEnd').value = addDays(today, 3, false);
+                document.getElementById('taskPriority').value = tasks.length + 1;
+                document.getElementById('taskSkipWeekends').checked = true;
+                deleteBtn.style.display = 'none';
+            }
+            
+            modal.classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('taskModal').classList.remove('active');
+            document.getElementById('taskForm').reset();
+        }
+
+        function editTask(taskId) {
+            openModal(taskId);
+        }
+
+        function deleteTask() {
+            const taskId = parseInt(document.getElementById('taskId').value);
+            if (taskId) {
+                deleteTaskById(taskId);
+                closeModal();
+            }
+        }
+
+        function deleteTaskById(taskId) {
+            if (confirm('Удалить задачу?')) {
+                tasks = tasks.filter(t => t.id !== taskId);
+                renderKanban();
+                renderGantt();
+                renderStats();
+            }
+        }
+
+        document.getElementById('taskForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const taskId = document.getElementById('taskId').value;
+            const taskData = {
+                title: document.getElementById('taskTitle').value,
+                priority: parseInt(document.getElementById('taskPriority').value),
+                status: document.getElementById('taskStatus').value,
+                planStart: document.getElementById('taskPlanStart').value,
+                planEnd: document.getElementById('taskPlanEnd').value,
+                factStart: document.getElementById('taskFactStart').value || null,
+                factEnd: document.getElementById('taskFactEnd').value || null,
+                skipWeekends: document.getElementById('taskSkipWeekends').checked
+            };
+
+            if (taskId) {
+                const task = tasks.find(t => t.id === parseInt(taskId));
+                if (task) Object.assign(task, taskData);
+            } else {
+                tasks.push({ id: nextId++, ...taskData });
+            }
+            
+            closeModal();
+            renderKanban();
+            renderGantt();
+            renderStats();
+        });
+
+        document.getElementById('projectStartDate').addEventListener('change', () => {
+            renderGantt();
+        });
+
+        document.getElementById('taskModal').addEventListener('click', (e) => {
+            if (e.target.id === 'taskModal') closeModal();
+        });
+
+        renderGantt();
+        renderKanban();
+        renderStats();
+    </script>
+</body>
+</html>
