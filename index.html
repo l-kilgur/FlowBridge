@@ -788,6 +788,29 @@
             font-weight: 400 !important;
         }
 
+        .plan-mode-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .radio-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        .radio-label input[type="radio"] {
+            width: auto;
+            accent-color: #667eea;
+        }
+
+        #taskDependencies {
+            height: auto;
+        }
+
         .modal-buttons {
             display: flex;
             gap: 10px;
@@ -907,6 +930,20 @@
                 </div>
 
                 <div class="form-section">
+                    <div class="form-section-title">🧭 Тип планирования</div>
+                    <div class="plan-mode-group">
+                        <label class="radio-label">
+                            <input type="radio" name="planMode" value="manual" checked>
+                            Вручную (сам задаю даты)
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="planMode" value="auto">
+                            Автоматически (по зависимостям)
+                        </label>
+                    </div>
+                </div>
+
+                <div class="form-section" id="planDatesSection">
                     <div class="form-section-title">📅 Плановые сроки</div>
                     <div class="form-row">
                         <div class="form-group">
@@ -917,6 +954,19 @@
                             <label>План окончания *</label>
                             <input type="date" id="taskPlanEnd" required>
                         </div>
+                    </div>
+                </div>
+
+                <div class="form-section" id="autoParamsSection" style="display:none;">
+                    <div class="form-section-title">⚙️ Параметры автопланирования</div>
+                    <div class="form-group">
+                        <label>Плановая длительность (рабочих дней) *</label>
+                        <input type="number" id="taskDuration" min="1" value="3">
+                    </div>
+                    <div class="form-group">
+                        <label>Предшествующие задачи (можно выбрать несколько)</label>
+                        <select id="taskDependencies" multiple size="5"></select>
+                        <div class="auto-hint">Удерживай Ctrl, чтобы выбрать несколько. Если пусто — старт от даты проекта.</div>
                     </div>
                 </div>
 
@@ -957,13 +1007,13 @@
         const today = new Date().toISOString().split('T')[0];
         document.getElementById('projectStartDate').value = today;
 
-                let tasks = [
-            { id: 1, title: 'Анализ требований', priority: 1, planStart: '2026-12-01', planEnd: '2026-12-05', factStart: '2026-12-01', factEnd: '2026-12-05', reworks: [], status: 'done', skipWeekends: true },
-            { id: 2, title: 'Дизайн интерфейса', priority: 2, planStart: '2026-12-03', planEnd: '2026-12-10', factStart: '2026-12-04', factEnd: null, reworks: [], status: 'progress', skipWeekends: true },
-            { id: 3, title: 'Разработка фронтенда', priority: 3, planStart: '2026-12-08', planEnd: '2026-12-18', factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: true },
-            { id: 4, title: 'Разработка бэкенда', priority: 4, planStart: '2026-12-10', planEnd: '2026-12-20', factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: false },
-            { id: 5, title: 'Тестирование', priority: 5, planStart: '2026-12-15', planEnd: '2026-12-22', factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: true },
-            { id: 6, title: 'Деплой', priority: 6, planStart: '2026-12-20', planEnd: '2026-12-23', factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: true }
+        let tasks = [
+            { id: 1, title: 'Анализ требований', priority: 1, planMode: 'manual', planStart: '2026-12-01', planEnd: '2026-12-05', duration: null, dependencies: [], factStart: '2026-12-01', factEnd: '2026-12-05', reworks: [], status: 'done', skipWeekends: true },
+            { id: 2, title: 'Дизайн интерфейса', priority: 2, planMode: 'auto', planStart: '2026-12-03', planEnd: '2026-12-10', duration: 6, dependencies: [1], factStart: '2026-12-04', factEnd: null, reworks: [], status: 'progress', skipWeekends: true },
+            { id: 3, title: 'Разработка фронтенда', priority: 3, planMode: 'auto', planStart: '2026-12-08', planEnd: '2026-12-18', duration: 9, dependencies: [2], factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: true },
+            { id: 4, title: 'Разработка бэкенда', priority: 4, planMode: 'manual', planStart: '2026-12-10', planEnd: '2026-12-20', duration: null, dependencies: [], factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: false },
+            { id: 5, title: 'Тестирование', priority: 5, planMode: 'auto', planStart: '2026-12-15', planEnd: '2026-12-22', duration: 6, dependencies: [3, 4], factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: true },
+            { id: 6, title: 'Деплой', priority: 6, planMode: 'auto', planStart: '2026-12-20', planEnd: '2026-12-23', duration: 3, dependencies: [5], factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: true }
         ];
 
         let nextId = 7;
@@ -1008,6 +1058,52 @@
                 current.setDate(current.getDate() + 1);
             }
             return count;
+        }
+
+        function recalculateAutoTasks() {
+            // Топологическая сортировка для каскадного обновления
+            const visited = new Set();
+            const sorted = [];
+            
+            function visit(taskId) {
+                if (visited.has(taskId)) return;
+                visited.add(taskId);
+                const task = tasks.find(t => t.id === taskId);
+                if (!task) return;
+                task.dependencies.forEach(depId => visit(depId));
+                sorted.push(task);
+            }
+            
+            tasks.forEach(t => visit(t.id));
+            
+            // Пересчёт в правильном порядке
+            sorted.forEach(task => {
+                if (task.planMode !== 'auto') return;
+                
+                // Находим максимальную дату окончания предшественников
+                let latestEnd = null;
+                task.dependencies.forEach(depId => {
+                    const dep = tasks.find(t => t.id === depId);
+                    if (dep && dep.planEnd) {
+                        if (!latestEnd || new Date(dep.planEnd) > new Date(latestEnd)) {
+                            latestEnd = dep.planEnd;
+                        }
+                    }
+                });
+                
+                // Если нет предшественников или у них нет дат - используем projectStartDate
+                if (!latestEnd) {
+                    latestEnd = document.getElementById('projectStartDate').value || today;
+                }
+                
+                // planStart = latestEnd + 1 день (с учётом выходных)
+                task.planStart = addDays(latestEnd, 1, task.skipWeekends);
+                
+                // planEnd = planStart + duration - 1 день
+                if (task.duration) {
+                    task.planEnd = addDays(task.planStart, task.duration - 1, task.skipWeekends);
+                }
+            });
         }
 
         function switchView(view) {
@@ -1305,6 +1401,29 @@
             renderStats();
         }
 
+          function setPlanModeUI(mode) {
+            document.querySelectorAll('input[name="planMode"]').forEach(r => r.checked = (r.value === mode));
+            const isAuto = mode === 'auto';
+            document.getElementById('planDatesSection').style.display = isAuto ? 'none' : 'block';
+            document.getElementById('autoParamsSection').style.display = isAuto ? 'block' : 'none';
+        }
+
+        function populateDependencies(excludeId, selectedIds) {
+            const sel = document.getElementById('taskDependencies');
+            sel.innerHTML = '';
+            tasks.filter(t => t.id !== excludeId).forEach(t => {
+                const opt = document.createElement('option');
+                opt.value = t.id;
+                opt.textContent = `#${t.priority} ${t.title}`;
+                if (selectedIds && selectedIds.includes(t.id)) opt.selected = true;
+                sel.appendChild(opt);
+            });
+        }
+
+        function getSelectedDependencies() {
+            return Array.from(document.getElementById('taskDependencies').selectedOptions).map(o => parseInt(o.value));
+        }
+
         function openModal(taskId = null) {
             const modal = document.getElementById('taskModal');
             const form = document.getElementById('taskForm');
@@ -1327,6 +1446,9 @@
                     document.getElementById('taskFactStart').value = task.factStart || '';
                     document.getElementById('taskFactEnd').value = task.factEnd || '';
                     document.getElementById('taskSkipWeekends').checked = task.skipWeekends;
+                    setPlanModeUI(task.planMode || 'manual');
+                    document.getElementById('taskDuration').value = task.duration || '';
+                    populateDependencies(task.id, task.dependencies || []);
                     deleteBtn.style.display = 'inline-block';
                 }
             } else {
@@ -1335,6 +1457,9 @@
                 document.getElementById('taskPlanEnd').value = addDays(today, 3, false);
                 document.getElementById('taskPriority').value = tasks.length + 1;
                 document.getElementById('taskSkipWeekends').checked = true;
+                setPlanModeUI('manual');
+                document.getElementById('taskDuration').value = 3;
+                populateDependencies(null, []);
                 deleteBtn.style.display = 'none';
             }
             
@@ -1371,12 +1496,16 @@
             e.preventDefault();
             
             const taskId = document.getElementById('taskId').value;
+            const planMode = document.querySelector('input[name="planMode"]:checked').value;
             const taskData = {
                 title: document.getElementById('taskTitle').value,
                 priority: parseInt(document.getElementById('taskPriority').value),
                 status: document.getElementById('taskStatus').value,
-                planStart: document.getElementById('taskPlanStart').value,
-                planEnd: document.getElementById('taskPlanEnd').value,
+                planMode: planMode,
+                duration: planMode === 'auto' ? (parseInt(document.getElementById('taskDuration').value) || null) : null,
+                dependencies: planMode === 'auto' ? getSelectedDependencies() : [],
+                planStart: planMode === 'auto' ? null : document.getElementById('taskPlanStart').value,
+                planEnd: planMode === 'auto' ? null : document.getElementById('taskPlanEnd').value,
                 factStart: document.getElementById('taskFactStart').value || null,
                 factEnd: document.getElementById('taskFactEnd').value || null,
                 skipWeekends: document.getElementById('taskSkipWeekends').checked
@@ -1389,6 +1518,7 @@
                 tasks.push({ id: nextId++, ...taskData });
             }
             
+            recalculateAutoTasks();
             closeModal();
             renderKanban();
             renderGantt();
@@ -1396,11 +1526,21 @@
         });
 
         document.getElementById('projectStartDate').addEventListener('change', () => {
+            recalculateAutoTasks();
             renderGantt();
+            renderKanban();
         });
 
         document.getElementById('taskModal').addEventListener('click', (e) => {
             if (e.target.id === 'taskModal') closeModal();
+        });
+
+        document.querySelectorAll('input[name="planMode"]').forEach(radio => {
+            radio.addEventListener('change', () => {
+                const isAuto = document.querySelector('input[name="planMode"]:checked').value === 'auto';
+                document.getElementById('planDatesSection').style.display = isAuto ? 'none' : 'block';
+                document.getElementById('autoParamsSection').style.display = isAuto ? 'block' : 'none';
+            });
         });
 
         renderGantt();
