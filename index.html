@@ -1107,31 +1107,34 @@
                 if (!row) return;
 
                 const planStartOffset = Math.floor((new Date(task.planStart) - startDate) / (1000 * 60 * 60 * 24));
-                const planDuration = daysBetween(task.planStart, task.planEnd, task.skipWeekends);
+                const planDuration = Math.floor((new Date(task.planEnd) - new Date(task.planStart)) / (1000 * 60 * 60 * 24)) + 1;
                 const cellWidth = 40;
                 const gap = 1;
+                const labelWidth = 320; // ширина колонки с названием, должна совпадать с CSS
                 
                 if (planStartOffset >= 0 && planStartOffset < days) {
                     const planBar = document.createElement('div');
                     planBar.className = 'gantt-bar bar-plan';
-                    planBar.style.left = `${planStartOffset * (cellWidth + gap) + 2}px`;
+                    planBar.style.left = `${labelWidth + planStartOffset * (cellWidth + gap) + 2}px`;
                     planBar.style.width = `${planDuration * (cellWidth + gap) - 4}px`;
                     planBar.title = `План: ${formatDate(task.planStart)} — ${formatDate(task.planEnd)}`;
                     row.appendChild(planBar);
                 }
 
-                const factStart = task.factStart || task.planStart;
-                const factEnd = task.factEnd || (task.status === 'progress' ? today : task.planEnd);
-                const factStartOffset = Math.floor((new Date(factStart) - startDate) / (1000 * 60 * 60 * 24));
-                const factDuration = daysBetween(factStart, factEnd, task.skipWeekends);
+                if (task.status !== 'todo') {
+                    const factStart = task.factStart || task.planStart;
+                    const factEnd = task.factEnd || (task.status === 'progress' ? today : task.planEnd);
+                    const factStartOffset = Math.floor((new Date(factStart) - startDate) / (1000 * 60 * 60 * 24));
+                    const factDuration = Math.floor((new Date(factEnd) - new Date(factStart)) / (1000 * 60 * 60 * 24)) + 1;
 
-                if (factStartOffset >= 0 && factStartOffset < days) {
-                    const factBar = document.createElement('div');
-                    factBar.className = `gantt-bar ${task.status === 'done' ? 'bar-done' : 'bar-fact'}`;
-                    factBar.style.left = `${factStartOffset * (cellWidth + gap) + 2}px`;
-                    factBar.style.width = `${factDuration * (cellWidth + gap) - 4}px`;
-                    factBar.title = `Факт: ${formatDate(factStart)} — ${formatDate(factEnd)}`;
-                    row.appendChild(factBar);
+                    if (factStartOffset >= 0 && factStartOffset < days) {
+                        const factBar = document.createElement('div');
+                        factBar.className = `gantt-bar ${task.status === 'done' ? 'bar-done' : 'bar-fact'}`;
+                        factBar.style.left = `${labelWidth + factStartOffset * (cellWidth + gap) + 2}px`;
+                        factBar.style.width = `${factDuration * (cellWidth + gap) - 4}px`;
+                        factBar.title = `Факт: ${formatDate(factStart)} — ${formatDate(factEnd)}`;
+                        row.appendChild(factBar);
+                    }
                 }
             });
         }
