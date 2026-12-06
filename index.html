@@ -595,10 +595,20 @@
             flex-wrap: wrap;
         }
 
-        .task-meta-item {
+               .task-meta-item {
             display: flex;
             align-items: center;
             gap: 4px;
+        }
+
+        .rework-badge {
+            background: #fff3cd;
+            color: #856404;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 600;
+            cursor: help;
         }
 
         .task-actions {
@@ -947,13 +957,13 @@
         const today = new Date().toISOString().split('T')[0];
         document.getElementById('projectStartDate').value = today;
 
-        let tasks = [
-            { id: 1, title: 'Анализ требований', priority: 1, planStart: '2026-12-01', planEnd: '2026-12-05', factStart: '2026-12-01', factEnd: '2026-12-05', status: 'done', skipWeekends: true },
-            { id: 2, title: 'Дизайн интерфейса', priority: 2, planStart: '2026-12-03', planEnd: '2026-12-10', factStart: '2026-12-04', factEnd: null, status: 'progress', skipWeekends: true },
-            { id: 3, title: 'Разработка фронтенда', priority: 3, planStart: '2026-12-08', planEnd: '2026-12-18', factStart: null, factEnd: null, status: 'todo', skipWeekends: true },
-            { id: 4, title: 'Разработка бэкенда', priority: 4, planStart: '2026-12-10', planEnd: '2026-12-20', factStart: null, factEnd: null, status: 'todo', skipWeekends: false },
-            { id: 5, title: 'Тестирование', priority: 5, planStart: '2026-12-15', planEnd: '2026-12-22', factStart: null, factEnd: null, status: 'todo', skipWeekends: true },
-            { id: 6, title: 'Деплой', priority: 6, planStart: '2026-12-20', planEnd: '2026-12-23', factStart: null, factEnd: null, status: 'todo', skipWeekends: true }
+                let tasks = [
+            { id: 1, title: 'Анализ требований', priority: 1, planStart: '2026-12-01', planEnd: '2026-12-05', factStart: '2026-12-01', factEnd: '2026-12-05', reworks: [], status: 'done', skipWeekends: true },
+            { id: 2, title: 'Дизайн интерфейса', priority: 2, planStart: '2026-12-03', planEnd: '2026-12-10', factStart: '2026-12-04', factEnd: null, reworks: [], status: 'progress', skipWeekends: true },
+            { id: 3, title: 'Разработка фронтенда', priority: 3, planStart: '2026-12-08', planEnd: '2026-12-18', factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: true },
+            { id: 4, title: 'Разработка бэкенда', priority: 4, planStart: '2026-12-10', planEnd: '2026-12-20', factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: false },
+            { id: 5, title: 'Тестирование', priority: 5, planStart: '2026-12-15', planEnd: '2026-12-22', factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: true },
+            { id: 6, title: 'Деплой', priority: 6, planStart: '2026-12-20', planEnd: '2026-12-23', factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: true }
         ];
 
         let nextId = 7;
@@ -1223,9 +1233,10 @@
                     </div>
                 </div>
                 
-                <div class="task-meta-row">
+                                <div class="task-meta-row">
                     <span class="task-meta-item">${task.skipWeekends ? '📅 Без вых.' : '📅 С вых.'}</span>
                     <span class="task-meta-item">⏱ ${daysBetween(task.planStart, task.planEnd, task.skipWeekends)} дн.</span>
+                    ${task.reworks && task.reworks.length > 0 ? `<span class="task-meta-item rework-badge" title="Итерации: ${task.reworks.map(r => `${formatDate(r.start)} — ${formatDate(r.end)}`).join(', ')}">↻ ${task.reworks.length} дор.</span>` : ''}
                 </div>
             `;
             
@@ -1247,7 +1258,9 @@
                 });
             });
 
-            columns.forEach(column => {
+                        columns.forEach(column => {
+                if (column.dataset.dndInit) return;
+                column.dataset.dndInit = '1';
                 column.addEventListener('dragover', (e) => {
                     e.preventDefault();
                 });
@@ -1262,20 +1275,31 @@
             });
         }
 
-        function updateTaskStatus(taskId, newStatus) {
+                function updateTaskStatus(taskId, newStatus) {
             const task = tasks.find(t => t.id === taskId);
-            if (task) {
-                task.status = newStatus;
-                if (newStatus === 'progress' && !task.factStart) {
-                    task.factStart = today;
-                }
-                if (newStatus === 'done' && !task.factEnd) {
-                    task.factEnd = today;
-                }
-                renderKanban();
-                renderGantt();
-                renderStats();
+            if (!task) return;
+            
+            // Если уходим из Done — сохраняем текущий цикл в историю
+            if (task.status === 'done' && task.factStart && task.factEnd) {
+                task.reworks.push({ start: task.factStart, end: task.factEnd });
             }
+            
+            task.status = newStatus;
+            
+            if (newStatus === 'todo') {
+                task.factStart = null;
+                task.factEnd = null;
+            } else if (newStatus === 'progress') {
+                task.factEnd = null;
+                if (!task.factStart) task.factStart = today;
+            } else if (newStatus === 'done') {
+                if (!task.factStart) task.factStart = today;
+                task.factEnd = today;
+            }
+            
+            renderKanban();
+            renderGantt();
+            renderStats();
         }
 
         function openModal(taskId = null) {
