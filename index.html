@@ -1106,6 +1106,30 @@
             });
         }
 
+        function hasCycle(taskId, dependencyId, visited = new Set()) {
+            // Проверяем, есть ли путь от dependencyId к taskId
+            // Если да — добавление зависимости taskId→dependencyId создаст цикл
+            if (taskId === dependencyId) return true;
+            if (visited.has(dependencyId)) return false;
+            visited.add(dependencyId);
+            
+            const dep = tasks.find(t => t.id === dependencyId);
+            if (!dep || !dep.dependencies) return false;
+            
+            return dep.dependencies.some(nextId => hasCycle(taskId, nextId, visited));
+        }
+
+        function validateDependencies(taskId, newDependencies) {
+            // Проверяем каждую новую зависимость на наличие цикла
+            for (const depId of newDependencies) {
+                if (hasCycle(taskId, depId)) {
+                    const dep = tasks.find(t => t.id === depId);
+                    return `Цикл зависимостей: задача "${dep.title}" уже зависит от этой задачи (прямо или через цепочку)`;
+                }
+            }
+            return null;
+        }
+
         function switchView(view) {
             document.querySelectorAll('.view-btn').forEach(btn => btn.classList.remove('active'));
             document.querySelectorAll('.gantt-chart, .kanban-board').forEach(el => el.classList.remove('active'));
@@ -1495,8 +1519,19 @@
         document.getElementById('taskForm').addEventListener('submit', (e) => {
             e.preventDefault();
             
-            const taskId = document.getElementById('taskId').value;
+            const taskId = document.getElementById('taskId').value ? parseInt(document.getElementById('taskId').value) : null;
             const planMode = document.querySelector('input[name="planMode"]:checked').value;
+            const newDependencies = planMode === 'auto' ? getSelectedDependencies() : [];
+            
+            // Проверка циклов
+            if (planMode === 'auto' && taskId) {
+                const error = validateDependencies(taskId, newDependencies);
+                if (error) {
+                    alert(error);
+                    return;
+                }
+            }
+            
             const taskData = {
                 title: document.getElementById('taskTitle').value,
                 priority: parseInt(document.getElementById('taskPriority').value),
