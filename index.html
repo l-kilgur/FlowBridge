@@ -517,12 +517,46 @@
             height: 50%;
         }
 
-        .timeline-dates {
-            display: flex;
-            justify-content: space-between;
-            font-size: 10px;
-            color: #666;
+                .timeline-dates {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 8px;
         }
+        .date-col {
+            background: #fff;
+            border: 1px solid #eee;
+            border-radius: 6px;
+            padding: 6px 8px;
+        }
+        .date-col-title {
+            font-size: 9px;
+            text-transform: uppercase;
+            color: #999;
+            letter-spacing: .3px;
+            margin-bottom: 4px;
+        }
+        .date-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            color: #555;
+            margin-bottom: 2px;
+        }
+        .date-row:last-child { margin-bottom: 0; }
+        .date-row.overdue { color: #e74c3c; font-weight: 600; }
+        .date-cap {
+            width: 14px; height: 14px;
+            border-radius: 50%;
+            font-size: 8px;
+            font-weight: 700;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0;
+        }
+        .date-cap.plan { background: #ffd700; color: #7a5c00; }
+        .date-cap.fact { background: #4a90e2; color: #fff; }
+        .date-cap.done { background: #50c878; color: #fff; }
 
         .timeline-legend {
             display: flex;
@@ -719,9 +753,22 @@
             border-color: #667eea;
         }
 
-        .form-group input[type="checkbox"] {
+               .form-group input[type="checkbox"] {
             width: auto;
             margin-right: 8px;
+        }
+
+        .form-group input:disabled,
+        .form-group select:disabled {
+            background: #f0f0f0;
+            color: #888;
+            cursor: not-allowed;
+        }
+
+        .auto-hint {
+            font-size: 11px;
+            color: #999;
+            font-weight: 400;
         }
 
         .checkbox-label {
@@ -838,9 +885,9 @@
                             <label>Очередность (приоритет) *</label>
                             <input type="number" id="taskPriority" min="1" value="1" required>
                         </div>
-                        <div class="form-group">
-                            <label>Статус</label>
-                            <select id="taskStatus">
+                                                <div class="form-group">
+                            <label>Статус <span class="auto-hint">🔒 авто</span></label>
+                            <select id="taskStatus" disabled>
                                 <option value="todo">To Do (План)</option>
                                 <option value="progress">In Progress (Факт)</option>
                                 <option value="done">Done (Выполнено)</option>
@@ -863,16 +910,16 @@
                     </div>
                 </div>
 
-                <div class="form-section">
-                    <div class="form-section-title">⚙️ Фактические сроки</div>
+                                <div class="form-section">
+                    <div class="form-section-title">⚙️ Фактические сроки <span class="auto-hint">🔒 авто</span></div>
                     <div class="form-row">
                         <div class="form-group">
                             <label>Факт начала</label>
-                            <input type="date" id="taskFactStart">
+                            <input type="date" id="taskFactStart" disabled>
                         </div>
                         <div class="form-group">
                             <label>Факт окончания</label>
-                            <input type="date" id="taskFactEnd">
+                            <input type="date" id="taskFactEnd" disabled>
                         </div>
                     </div>
                 </div>
@@ -1130,10 +1177,11 @@
             const planStartOffset = ((new Date(task.planStart) - allStart) / (1000 * 60 * 60 * 24)) / totalDuration * 100;
             const planWidth = ((new Date(task.planEnd) - new Date(task.planStart)) / (1000 * 60 * 60 * 24)) / totalDuration * 100;
             
-            const factStart = task.factStart || task.planStart;
+                         const factStart = task.factStart || task.planStart;
             const factEnd = task.factEnd || (task.status === 'progress' ? today : task.planEnd);
-            const factStartOffset = ((new Date(factStart) - allStart) / (1000 * 60 * 60 * 24)) / totalDuration * 100;
-            const factWidth = ((new Date(factEnd) - new Date(factStart)) / (1000 * 60 * 60 * 24)) / totalDuration * 100;
+            const factStartOffset = Math.max(0, ((new Date(factStart) - allStart) / (1000 * 60 * 60 * 24)) / totalDuration * 100);
+            const factDuration = Math.max(1, (new Date(factEnd) - new Date(factStart)) / (1000 * 60 * 60 * 24) + 1);
+            const factWidth = (factDuration / totalDuration) * 100;
             
             div.innerHTML = `
                 <div class="task-actions">
@@ -1148,12 +1196,20 @@
                 <div class="task-timeline">
                     <div class="timeline-label">План vs Факт</div>
                     <div class="timeline-bar-container">
-                        <div class="timeline-bar plan" style="left: ${planStartOffset}%; width: ${planWidth}%;"></div>
-                        <div class="timeline-bar ${task.status === 'done' ? 'done' : 'fact'}" style="left: ${factStartOffset}%; width: ${factWidth}%;"></div>
+                                                <div class="timeline-bar plan" style="left: ${planStartOffset}%; width: ${planWidth}%;"></div>
+                        ${task.status !== 'todo' ? `<div class="timeline-bar ${task.status === 'done' ? 'done' : 'fact'}" style="left: ${factStartOffset}%; width: ${factWidth}%;"></div>` : ''}
                     </div>
-                    <div class="timeline-dates">
-                        <span class="${overdueClass}">${formatDate(task.planStart)} → ${formatDate(task.planEnd)}</span>
-                        <span>${formatDate(factStart)} → ${formatDate(factEnd)}</span>
+                                        <div class="timeline-dates">
+                        <div class="date-col">
+                            <div class="date-col-title">Начало</div>
+                            <div class="date-row"><span class="date-cap plan">П</span>${formatDate(task.planStart)}</div>
+                            ${task.status !== 'todo' && task.factStart ? `<div class="date-row"><span class="date-cap fact">Ф</span>${formatDate(task.factStart)}</div>` : ''}
+                        </div>
+                        <div class="date-col">
+                            <div class="date-col-title">Окончание</div>
+                            <div class="date-row ${overdueClass}"><span class="date-cap plan">П</span>${formatDate(task.planEnd)}</div>
+                            ${task.status === 'done' && task.factEnd ? `<div class="date-row"><span class="date-cap done">Ф</span>${formatDate(task.factEnd)}</div>` : ''}
+                        </div>
                     </div>
                     <div class="timeline-legend">
                         <div class="timeline-legend-item">
