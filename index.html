@@ -833,6 +833,12 @@
                     <label>📅 Старт проекта:</label>
                     <input type="date" id="projectStartDate">
                 </div>
+                <div class="project-start-picker">
+                    <label class="checkbox-label" style="color:white;">
+                        <input type="checkbox" id="freezePlan" checked>
+                        Заморозить план
+                    </label>
+                </div>
                 <div class="view-switcher">
                     <button class="view-btn active" onclick="switchView('gantt')">Диаграмма Ганта</button>
                     <button class="view-btn" onclick="switchView('kanban')">Доска Канбан</button>
@@ -1081,12 +1087,16 @@
                 if (task.planMode !== 'auto') return;
                 
                 // Находим максимальную дату окончания предшественников
+                // Если план не заморожен — для Done-задач берём ФАКТ окончания, иначе план
+                const freeze = document.getElementById('freezePlan').checked;
                 let latestEnd = null;
                 task.dependencies.forEach(depId => {
                     const dep = tasks.find(t => t.id === depId);
-                    if (dep && dep.planEnd) {
-                        if (!latestEnd || new Date(dep.planEnd) > new Date(latestEnd)) {
-                            latestEnd = dep.planEnd;
+                    if (!dep) return;
+                    const depEnd = (!freeze && dep.status === 'done' && dep.factEnd) ? dep.factEnd : dep.planEnd;
+                    if (depEnd) {
+                        if (!latestEnd || new Date(depEnd) > new Date(latestEnd)) {
+                            latestEnd = depEnd;
                         }
                     }
                 });
@@ -1420,12 +1430,15 @@
                 task.factEnd = today;
             }
             
+            if (newStatus === 'done' && !document.getElementById('freezePlan').checked) {
+                recalculateAutoTasks();
+            }
             renderKanban();
             renderGantt();
             renderStats();
         }
 
-          function setPlanModeUI(mode) {
+        function setPlanModeUI(mode) {
             document.querySelectorAll('input[name="planMode"]').forEach(r => r.checked = (r.value === mode));
             const isAuto = mode === 'auto';
             document.getElementById('planDatesSection').style.display = isAuto ? 'none' : 'block';
@@ -1564,6 +1577,13 @@
             recalculateAutoTasks();
             renderGantt();
             renderKanban();
+        });
+
+        document.getElementById('freezePlan').addEventListener('change', () => {
+            recalculateAutoTasks();
+            renderGantt();
+            renderKanban();
+            renderStats();
         });
 
         document.getElementById('taskModal').addEventListener('click', (e) => {
