@@ -350,6 +350,11 @@
             transform: scaleY(1.4);
             z-index: 4;
         }
+        
+        .gantt-bar.dragging {
+            opacity: 0.8;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
 
         .bar-plan {
             background: repeating-linear-gradient(45deg, #ffd700, #ffd700 3px, #ffed4e 3px, #ffed4e 6px);
@@ -1122,11 +1127,12 @@
 
         function addDays(dateStr, days, skipWeekends) {
             const date = new Date(dateStr);
-            let added = 0;
-            while (added < days) {
-                date.setDate(date.getDate() + 1);
+            const step = days >= 0 ? 1 : -1;
+            let remaining = Math.abs(days);
+            while (remaining > 0) {
+                date.setDate(date.getDate() + step);
                 if (skipWeekends && isWeekend(date.toISOString().split('T')[0])) continue;
-                added++;
+                remaining--;
             }
             return date.toISOString().split('T')[0];
         }
@@ -1259,6 +1265,81 @@
             `;
         }
 
+        let dragState = null;
+
+        function startDrag(e) {
+            if (e.button !== 0) return; // только левая кнопка
+            e.preventDefault();
+            
+            const bar = e.currentTarget;
+            const taskId = parseInt(bar.dataset.taskId);
+            const task = tasks.find(t => t.id === taskId);
+            if (!task || task.planMode !== 'manual') return;
+            
+            dragState = {
+                taskId,
+                bar,
+                startX: e.clientX,
+                startLeft: parseFloat(bar.style.left),
+                cellWidth: parseFloat(bar.dataset.cellWidth),
+                gap: parseFloat(bar.dataset.gap),
+                labelWidth: parseFloat(bar.dataset.labelWidth),
+                originalPlanStart: task.planStart,
+                originalPlanEnd: task.planEnd
+            };
+            
+            bar.style.cursor = 'grabbing';
+            bar.style.zIndex = '100';
+            
+            document.addEventListener('mousemove', onDrag);
+            document.addEventListener('mouseup', endDrag);
+        }
+
+        function onDrag(e) {
+            if (!dragState) return;
+            
+            const deltaX = e.clientX - dragState.startX;
+            const daysDelta = Math.round(deltaX / (dragState.cellWidth + dragState.gap));
+            
+            if (daysDelta !== 0) {
+                const newLeft = dragState.startLeft + daysDelta * (dragState.cellWidth + dragState.gap);
+                dragState.bar.style.left = `${newLeft}px`;
+            }
+        }
+
+        function endDrag(e) {
+            if (!dragState) return;
+            
+            const deltaX = e.clientX - dragState.startX;
+            const daysDelta = Math.round(deltaX / (dragState.cellWidth + dragState.gap));
+            
+            if (daysDelta !== 0) {
+                const task = tasks.find(t => t.id === dragState.taskId);
+                if (task) {
+                    // Сдвигаем даты
+                    const newStart = addDays(dragState.originalPlanStart, daysDelta, task.skipWeekends);
+                    const newEnd = addDays(dragState.originalPlanEnd, daysDelta, task.skipWeekends);
+                    
+                    task.planStart = newStart;
+                    task.planEnd = newEnd;
+                    
+                    // Drag — явное действие пользователя, зависимые пересчитываем всегда
+                    recalculateAutoTasks();
+                    
+                    saveState();
+                    renderGantt();
+                    renderKanban();
+                }
+            }
+            
+            dragState.bar.style.cursor = 'grab';
+            dragState.bar.style.zIndex = '3';
+            dragState = null;
+            
+            document.removeEventListener('mousemove', onDrag);
+            document.removeEventListener('mouseup', endDrag);
+        }
+
         function renderGantt() {
             const ganttContent = document.getElementById('ganttContent');
             const projectStart = document.getElementById('projectStartDate').value || today;
@@ -1350,6 +1431,20 @@
                     planBar.style.left = `${labelWidth + planStartOffset * (cellWidth + gap) + 2}px`;
                     planBar.style.width = `${planDuration * (cellWidth + gap) - 4}px`;
                     planBar.title = `План: ${formatDate(task.planStart)} — ${formatDate(task.planEnd)}`;
+                    
+                    // Drag только для manual-задач
+                    if (task.planMode === 'manual') {
+                        planBar.style.cursor = 'grab';
+                        planBar.dataset.taskId = task.id;
+                        planBar.dataset.cellWidth = cellWidth;
+                        planBar.dataset.gap = gap;
+                        planBar.dataset.labelWidth = labelWidth;
+                        planBar.addEventListener('mousedown', startDrag);
+                    } else {
+                        planBar.style.cursor = 'not-allowed';
+                        planBar.style.opacity = '0.7';
+                    }
+                    
                     row.appendChild(planBar);
                 }
 
