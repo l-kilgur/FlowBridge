@@ -219,8 +219,16 @@
         .gantt-chart.active { display: block; }
 
         .gantt-wrapper {
-            min-width: 1200px;
             overflow-x: auto;
+        }
+        
+        .gantt-wrapper.no-scroll {
+            overflow-x: visible;
+            min-width: auto;
+        }
+        
+        .gantt-wrapper:not(.no-scroll) {
+            min-width: 1200px;
         }
 
         .gantt-header {
@@ -839,6 +847,17 @@
                         Заморозить план
                     </label>
                 </div>
+                <div class="project-start-picker">
+                    <label style="color:white; font-size:13px;">📊 Шкала:</label>
+                    <select id="ganttModeSelect" style="padding:6px 10px; border:none; border-radius:6px; font-size:13px; background:white; color:#333;">
+                        <option value="auto">Авто</option>
+                        <option value="manual">Ручной</option>
+                        <option value="fixed">Фикс (30 дн)</option>
+                    </select>
+                    <button id="ganttDaysMinus" style="display:none; padding:6px 10px; border:none; border-radius:6px; background:white; color:#333; cursor:pointer;">−</button>
+                    <span id="ganttDaysCount" style="display:none; color:white; font-size:13px; min-width:30px; text-align:center;">30</span>
+                    <button id="ganttDaysPlus" style="display:none; padding:6px 10px; border:none; border-radius:6px; background:white; color:#333; cursor:pointer;">+</button>
+                </div>
                 <div class="view-switcher">
                     <button class="view-btn active" onclick="switchView('gantt')">Диаграмма Ганта</button>
                     <button class="view-btn" onclick="switchView('kanban')">Доска Канбан</button>
@@ -1011,7 +1030,40 @@
 
     <script>
         const today = new Date().toISOString().split('T')[0];
-        document.getElementById('projectStartDate').value = today;
+
+        function saveState() {
+            const state = {
+                tasks: tasks,
+                nextId: nextId,
+                projectStartDate: document.getElementById('projectStartDate').value,
+                freezePlan: document.getElementById('freezePlan').checked,
+                ganttMode: ganttMode,
+                ganttDays: ganttDays
+            };
+            localStorage.setItem('flowbridge_state', JSON.stringify(state));
+        }
+
+        function loadState() {
+            const saved = localStorage.getItem('flowbridge_state');
+            if (saved) {
+                try {
+                    const state = JSON.parse(saved);
+                    if (state.tasks) tasks = state.tasks;
+                    if (state.nextId) nextId = state.nextId;
+                    if (state.projectStartDate) document.getElementById('projectStartDate').value = state.projectStartDate;
+                    if (typeof state.freezePlan !== 'undefined') document.getElementById('freezePlan').checked = state.freezePlan;
+                    if (state.ganttMode) {
+                        ganttMode = state.ganttMode;
+                        document.getElementById('ganttModeSelect').value = ganttMode;
+                    }
+                    if (state.ganttDays) ganttDays = state.ganttDays;
+                    return true;
+                } catch (e) {
+                    console.error('Ошибка загрузки состояния:', e);
+                }
+            }
+            return false;
+        }
 
         let tasks = [
             { id: 1, title: 'Анализ требований', priority: 1, planMode: 'manual', planStart: '2026-12-01', planEnd: '2026-12-05', duration: null, dependencies: [], factStart: '2026-12-01', factEnd: '2026-12-05', reworks: [], status: 'done', skipWeekends: true },
@@ -1023,6 +1075,31 @@
         ];
 
         let nextId = 7;
+        let ganttDays = 30;
+        let ganttMode = 'auto'; // 'auto' | 'manual' | 'fixed'
+
+        function calculateGanttDays() {
+            // Всегда реальное число дней до последней задачи + запас
+            let maxDate = new Date(document.getElementById('projectStartDate').value || today);
+            tasks.forEach(task => {
+                if (task.planEnd) {
+                    const end = new Date(task.planEnd);
+                    if (end > maxDate) maxDate = end;
+                }
+                if (task.factEnd) {
+                    const end = new Date(task.factEnd);
+                    if (end > maxDate) maxDate = end;
+                }
+            });
+            const start = new Date(document.getElementById('projectStartDate').value || today);
+            const diff = Math.ceil((maxDate - start) / (1000 * 60 * 60 * 24));
+            return Math.max(30, diff + 5);
+        }
+
+        // Загружаем сохранённое состояние или используем дефолт
+        if (!loadState()) {
+            document.getElementById('projectStartDate').value = today;
+        }
 
         function isWeekend(dateStr) {
             const date = new Date(dateStr);
@@ -1186,7 +1263,29 @@
             const ganttContent = document.getElementById('ganttContent');
             const projectStart = document.getElementById('projectStartDate').value || today;
             const startDate = new Date(projectStart);
-            const days = 30;
+            const days = calculateGanttDays();
+            
+            // Вычисляем ширину колонок
+            const containerWidth = ganttContent.parentElement.clientWidth;
+            const labelWidth = 320;
+            const availableWidth = containerWidth - labelWidth;
+            
+            let cellWidth;
+            if (ganttMode === 'auto') {
+                // Авто: все колонки на экране, ширина под экран
+                cellWidth = Math.max(20, Math.floor(availableWidth / days));
+                ganttContent.classList.add('no-scroll');
+            } else if (ganttMode === 'manual') {
+                // Ручной: на экран влезает ровно ganttDays колонок, остальные за прокруткой
+                cellWidth = Math.max(20, Math.floor(availableWidth / ganttDays));
+                ganttContent.classList.remove('no-scroll');
+            } else {
+                // Фикс: ширина 40px, прокрутка до последней задачи
+                cellWidth = 40;
+                ganttContent.classList.remove('no-scroll');
+            }
+            
+            const gridColumns = `${labelWidth}px repeat(${days}, ${cellWidth}px)`;
             
             const sortedTasks = [...tasks].sort((a, b) => a.priority - b.priority);
 
@@ -1231,6 +1330,11 @@
 
             ganttContent.innerHTML = html;
 
+            // Применяем сетку после создания элементов
+            document.querySelectorAll('.gantt-header, .gantt-row').forEach(el => {
+                el.style.gridTemplateColumns = gridColumns;
+            });
+
             const rows = document.querySelectorAll('.gantt-row');
             sortedTasks.forEach((task, index) => {
                 const row = rows[index];
@@ -1238,9 +1342,7 @@
 
                 const planStartOffset = Math.floor((new Date(task.planStart) - startDate) / (1000 * 60 * 60 * 24));
                 const planDuration = Math.floor((new Date(task.planEnd) - new Date(task.planStart)) / (1000 * 60 * 60 * 24)) + 1;
-                const cellWidth = 40;
                 const gap = 1;
-                const labelWidth = 320; // ширина колонки с названием, должна совпадать с CSS
                 
                 if (planStartOffset >= 0 && planStartOffset < days) {
                     const planBar = document.createElement('div');
@@ -1433,6 +1535,7 @@
             if (newStatus === 'done' && !document.getElementById('freezePlan').checked) {
                 recalculateAutoTasks();
             }
+            saveState();
             renderKanban();
             renderGantt();
             renderStats();
@@ -1567,6 +1670,7 @@
             }
             
             recalculateAutoTasks();
+            saveState();
             closeModal();
             renderKanban();
             renderGantt();
@@ -1575,12 +1679,14 @@
 
         document.getElementById('projectStartDate').addEventListener('change', () => {
             recalculateAutoTasks();
+            saveState();
             renderGantt();
             renderKanban();
         });
 
         document.getElementById('freezePlan').addEventListener('change', () => {
             recalculateAutoTasks();
+            saveState();
             renderGantt();
             renderKanban();
             renderStats();
@@ -1596,6 +1702,34 @@
                 document.getElementById('planDatesSection').style.display = isAuto ? 'none' : 'block';
                 document.getElementById('autoParamsSection').style.display = isAuto ? 'block' : 'none';
             });
+        });
+
+        // Управление режимом шкалы Ганта
+        document.getElementById('ganttModeSelect').addEventListener('change', (e) => {
+            ganttMode = e.target.value;
+            const isManual = ganttMode === 'manual';
+            document.getElementById('ganttDaysMinus').style.display = isManual ? 'inline-block' : 'none';
+            document.getElementById('ganttDaysCount').style.display = isManual ? 'inline-block' : 'none';
+            document.getElementById('ganttDaysPlus').style.display = isManual ? 'inline-block' : 'none';
+            document.getElementById('ganttDaysCount').textContent = ganttDays;
+            renderGantt();
+            saveState();
+        });
+
+        document.getElementById('ganttDaysMinus').addEventListener('click', () => {
+            if (ganttDays > 10) {
+                ganttDays -= 5;
+                document.getElementById('ganttDaysCount').textContent = ganttDays;
+                renderGantt();
+                saveState();
+            }
+        });
+
+        document.getElementById('ganttDaysPlus').addEventListener('click', () => {
+            ganttDays += 5;
+            document.getElementById('ganttDaysCount').textContent = ganttDays;
+            renderGantt();
+            saveState();
         });
 
         renderGantt();
