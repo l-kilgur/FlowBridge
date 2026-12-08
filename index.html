@@ -364,6 +364,10 @@
             border-radius: 3px;
         }
 
+        .legend-color.total { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+
+        .legend-color.total { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+
         .legend-color.plan {
             background: repeating-linear-gradient(45deg, #ffd700, #ffd700 3px, #ffed4e 3px, #ffed4e 6px);
             border: 1px solid #e6c200;
@@ -553,6 +557,12 @@
         /* Доска Канбан */
         .kanban-board { display: none; }
         .kanban-board.active {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .kanban-columns {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
             gap: 20px;
@@ -1043,8 +1053,6 @@
         </aside>
 
         <div class="content">
-            <div class="stats-bar" id="statsBar"></div>
-
             <!-- Диаграмма Ганта -->
             <div class="gantt-chart active" id="ganttChart">
                 <div class="toolbar">
@@ -1069,16 +1077,20 @@
                         </div>
                         <div class="legend">
                             <div class="legend-item">
+                                <div class="legend-color total"></div>
+                                <span>Всего: <b id="statTotal">0</b></span>
+                            </div>
+                            <div class="legend-item">
                                 <div class="legend-color plan"></div>
-                                <span>План</span>
+                                <span>План: <b id="statTodo">0</b></span>
                             </div>
                             <div class="legend-item">
                                 <div class="legend-color fact"></div>
-                                <span>Факт (в работе)</span>
+                                <span>Факт: <b id="statProgress">0</b></span>
                             </div>
                             <div class="legend-item">
                                 <div class="legend-color done"></div>
-                                <span>Выполнено</span>
+                                <span>Выполнено: <b id="statDone">0</b></span>
                             </div>
                             <div class="legend-item">
                                 <div class="legend-color weekend"></div>
@@ -1092,6 +1104,34 @@
 
             <!-- Доска Канбан -->
             <div class="kanban-board" id="kanbanBoard">
+                <div class="toolbar">
+                    <button class="btn btn-primary" onclick="openModal()">+ Добавить задачу</button>
+                    <div class="toolbar-right">
+                        <div class="legend">
+                            <div class="legend-item">
+                                <div class="legend-color total"></div>
+                                <span>Всего: <b id="statTotal2">0</b></span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color plan"></div>
+                                <span>План: <b id="statTodo2">0</b></span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color fact"></div>
+                                <span>Факт: <b id="statProgress2">0</b></span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color done"></div>
+                                <span>Выполнено: <b id="statDone2">0</b></span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color weekend"></div>
+                                <span>Выходные</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="kanban-columns">
                 <div class="kanban-column column-todo">
                     <div class="kanban-column-header">
                         <span>📋 To Do (План)</span>
@@ -1113,6 +1153,7 @@
                         <span class="task-count" id="doneCount">0</span>
                     </div>
                     <div id="doneTasks"></div>
+                </div>
                 </div>
             </div>
         </div>
@@ -1468,24 +1509,18 @@
             const progress = tasks.filter(t => t.status === 'progress').length;
             const done = tasks.filter(t => t.status === 'done').length;
 
-            document.getElementById('statsBar').innerHTML = `
-                <div class="stat-card purple">
-                    <div class="stat-value">${total}</div>
-                    <div class="stat-label">Всего задач</div>
-                </div>
-                <div class="stat-card yellow">
-                    <div class="stat-value">${todo}</div>
-                    <div class="stat-label">В плане (To Do)</div>
-                </div>
-                <div class="stat-card blue">
-                    <div class="stat-value">${progress}</div>
-                    <div class="stat-label">В работе (Факт)</div>
-                </div>
-                <div class="stat-card green">
-                    <div class="stat-value">${done}</div>
-                    <div class="stat-label">Выполнено</div>
-                </div>
-            `;
+            // Обновляем счётчики в легенде Ганта
+            const setStat = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+            setStat('statTotal', total);
+            setStat('statTodo', todo);
+            setStat('statProgress', progress);
+            setStat('statDone', done);
+
+            // Обновляем счётчики в легенде Канбана (дубли)
+            setStat('statTotal2', total);
+            setStat('statTodo2', todo);
+            setStat('statProgress2', progress);
+            setStat('statDone2', done);
         }
 
         let dragState = null;
