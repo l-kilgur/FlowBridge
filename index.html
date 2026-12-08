@@ -752,6 +752,18 @@
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 15px;
+            align-items: end;
+        }
+        
+        .form-row .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .form-row .form-group label {
+            min-height: 32px;
+            display: flex;
+            align-items: center;
         }
 
         .form-group {
@@ -848,10 +860,7 @@
         <div class="header">
             <h1>📊 ProjectFlow</h1>
             <div class="header-controls">
-                <div class="project-start-picker">
-                    <label>📅 Старт проекта:</label>
-                    <input type="date" id="projectStartDate">
-                </div>
+                <!-- Старт проекта теперь вычисляется автоматически -->
                 <div class="project-start-picker">
                     <label class="checkbox-label" style="color:white;">
                         <input type="checkbox" id="freezePlan" checked>
@@ -995,14 +1004,22 @@
 
                 <div class="form-section" id="autoParamsSection" style="display:none;">
                     <div class="form-section-title">⚙️ Параметры автопланирования</div>
-                    <div class="form-group">
-                        <label>Плановая длительность (рабочих дней) *</label>
-                        <input type="number" id="taskDuration" min="1" value="3">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>План начала</label>
+                            <input type="date" id="taskAutoStart">
+                        </div>
+                        <div class="form-group">
+                            <label>Плановая длительность (рабочих дней) *</label>
+                            <input type="number" id="taskDuration" min="1" value="3">
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>Предшествующие задачи (можно выбрать несколько)</label>
                         <select id="taskDependencies" multiple size="5"></select>
-                        <div class="auto-hint">Удерживай Ctrl, чтобы выбрать несколько. Если пусто — старт от даты проекта.</div>
+                    </div>
+                    <div class="auto-hint" style="margin-top: 8px;">
+                        Заполни либо "План начала", либо "Предшествующие задачи". Если заполнены оба — используется дата.
                     </div>
                 </div>
 
@@ -1046,7 +1063,6 @@
             const state = {
                 tasks: tasks,
                 nextId: nextId,
-                projectStartDate: document.getElementById('projectStartDate').value,
                 freezePlan: document.getElementById('freezePlan').checked,
                 ganttMode: ganttMode,
                 ganttDays: ganttDays
@@ -1061,7 +1077,6 @@
                     const state = JSON.parse(saved);
                     if (state.tasks) tasks = state.tasks;
                     if (state.nextId) nextId = state.nextId;
-                    if (state.projectStartDate) document.getElementById('projectStartDate').value = state.projectStartDate;
                     if (typeof state.freezePlan !== 'undefined') document.getElementById('freezePlan').checked = state.freezePlan;
                     if (state.ganttMode) {
                         ganttMode = state.ganttMode;
@@ -1090,26 +1105,52 @@
         let ganttMode = 'auto'; // 'auto' | 'manual' | 'fixed'
 
         function calculateGanttDays() {
-            // Всегда реальное число дней до последней задачи + запас
-            let maxDate = new Date(document.getElementById('projectStartDate').value || today);
+            const projectStart = getProjectStart();
+            let minDate = new Date(projectStart);
+            let maxDate = new Date(projectStart);
+            
             tasks.forEach(task => {
+                // Минимальная дата (начало)
+                if (task.planStart) {
+                    const d = new Date(task.planStart);
+                    if (d < minDate) minDate = d;
+                }
+                if (task.factStart) {
+                    const d = new Date(task.factStart);
+                    if (d < minDate) minDate = d;
+                }
+                // Максимальная дата (окончание)
                 if (task.planEnd) {
-                    const end = new Date(task.planEnd);
-                    if (end > maxDate) maxDate = end;
+                    const d = new Date(task.planEnd);
+                    if (d > maxDate) maxDate = d;
                 }
                 if (task.factEnd) {
-                    const end = new Date(task.factEnd);
-                    if (end > maxDate) maxDate = end;
+                    const d = new Date(task.factEnd);
+                    if (d > maxDate) maxDate = d;
                 }
             });
-            const start = new Date(document.getElementById('projectStartDate').value || today);
-            const diff = Math.ceil((maxDate - start) / (1000 * 60 * 60 * 24));
+            
+            const diff = Math.ceil((maxDate - minDate) / (1000 * 60 * 60 * 24));
             return Math.max(30, diff + 5);
         }
 
-        // Загружаем сохранённое состояние или используем дефолт
-        if (!loadState()) {
-            document.getElementById('projectStartDate').value = today;
+        // Загружаем сохранённое состояние
+        loadState();
+
+        // Автоматический расчёт старта проекта
+        function getProjectStart() {
+            let minDate = null;
+            tasks.forEach(task => {
+                if (task.planStart) {
+                    const d = new Date(task.planStart);
+                    if (!minDate || d < minDate) minDate = d;
+                }
+                if (task.factStart) {
+                    const d = new Date(task.factStart);
+                    if (!minDate || d < minDate) minDate = d;
+                }
+            });
+            return minDate ? minDate.toISOString().split('T')[0] : today;
         }
 
         function isWeekend(dateStr) {
@@ -1190,9 +1231,9 @@
                     }
                 });
                 
-                // Если нет предшественников или у них нет дат - используем projectStartDate
+                // Если нет предшественников или у них нет дат - используем свой planStart или getProjectStart
                 if (!latestEnd) {
-                    latestEnd = document.getElementById('projectStartDate').value || today;
+                    latestEnd = task.planStart || getProjectStart();
                 }
                 
                 // planStart = latestEnd + 1 день (с учётом выходных)
@@ -1348,7 +1389,7 @@
 
         function renderGantt() {
             const ganttContent = document.getElementById('ganttContent');
-            const projectStart = document.getElementById('projectStartDate').value || today;
+            const projectStart = getProjectStart();
             const startDate = new Date(projectStart);
             const days = calculateGanttDays();
             
@@ -1460,11 +1501,15 @@
                     const factStartOffset = Math.floor((new Date(factStart) - startDate) / (1000 * 60 * 60 * 24));
                     const factDuration = Math.floor((new Date(factEnd) - new Date(factStart)) / (1000 * 60 * 60 * 24)) + 1;
 
-                    if (factStartOffset >= 0 && factStartOffset < days) {
+                    // Рисуем фактическую полоску даже если она начинается раньше шкалы
+                    const visibleStart = Math.max(0, factStartOffset);
+                    const visibleDuration = factDuration - (visibleStart - factStartOffset);
+                    
+                    if (visibleStart < days && visibleDuration > 0) {
                         const factBar = document.createElement('div');
                         factBar.className = `gantt-bar ${task.status === 'done' ? 'bar-done' : 'bar-fact'}`;
-                        factBar.style.left = `${labelWidth + factStartOffset * (cellWidth + gap) + 2}px`;
-                        factBar.style.width = `${factDuration * (cellWidth + gap) - 4}px`;
+                        factBar.style.left = `${labelWidth + visibleStart * (cellWidth + gap) + 2}px`;
+                        factBar.style.width = `${visibleDuration * (cellWidth + gap) - 4}px`;
                         factBar.title = `Факт: ${formatDate(factStart)} — ${formatDate(factEnd)}`;
                         row.appendChild(factBar);
                     }
@@ -1689,6 +1734,8 @@
                     document.getElementById('taskSkipWeekends').checked = task.skipWeekends;
                     setPlanModeUI(task.planMode || 'manual');
                     document.getElementById('taskDuration').value = task.duration || '';
+                    const hasDeps = task.dependencies && task.dependencies.length > 0;
+                    document.getElementById('taskAutoStart').value = (task.planMode === 'auto' && task.planStart && !hasDeps) ? task.planStart : '';
                     populateDependencies(task.id, task.dependencies || []);
                     deleteBtn.style.display = 'inline-block';
                 }
@@ -1700,6 +1747,7 @@
                 document.getElementById('taskSkipWeekends').checked = false;
                 setPlanModeUI('manual');
                 document.getElementById('taskDuration').value = 3;
+                document.getElementById('taskAutoStart').value = '';
                 populateDependencies(null, []);
                 deleteBtn.style.display = 'none';
             }
@@ -1748,7 +1796,17 @@
                     return;
                 }
             }
+
+            // Валидация auto-задачи: нужен либо план начала, либо предшественники
+            if (planMode === 'auto') {
+                const autoStart = document.getElementById('taskAutoStart').value;
+                if (!autoStart && newDependencies.length === 0) {
+                    alert('Для автоматической задачи нужно указать либо "План начала", либо "Предшествующие задачи"');
+                    return;
+                }
+            }
             
+            const autoStart = document.getElementById('taskAutoStart').value || null;
             const taskData = {
                 title: document.getElementById('taskTitle').value,
                 priority: parseInt(document.getElementById('taskPriority').value),
@@ -1756,8 +1814,8 @@
                 planMode: planMode,
                 duration: planMode === 'auto' ? (parseInt(document.getElementById('taskDuration').value) || null) : null,
                 dependencies: planMode === 'auto' ? getSelectedDependencies() : [],
-                planStart: planMode === 'auto' ? null : document.getElementById('taskPlanStart').value,
-                planEnd: planMode === 'auto' ? null : document.getElementById('taskPlanEnd').value,
+                planStart: planMode === 'manual' ? document.getElementById('taskPlanStart').value : (autoStart || null),
+                planEnd: planMode === 'manual' ? document.getElementById('taskPlanEnd').value : null,
                 factStart: document.getElementById('taskFactStart').value || null,
                 factEnd: document.getElementById('taskFactEnd').value || null,
                 skipWeekends: document.getElementById('taskSkipWeekends').checked
@@ -1778,13 +1836,6 @@
             renderStats();
         });
 
-        document.getElementById('projectStartDate').addEventListener('change', () => {
-            recalculateAutoTasks();
-            saveState();
-            renderGantt();
-            renderKanban();
-        });
-
         document.getElementById('freezePlan').addEventListener('change', () => {
             recalculateAutoTasks();
             saveState();
@@ -1803,6 +1854,21 @@
                 document.getElementById('planDatesSection').style.display = isAuto ? 'none' : 'block';
                 document.getElementById('autoParamsSection').style.display = isAuto ? 'block' : 'none';
             });
+        });
+
+        // Автоочистка: заполнение одного поля очищает другое
+        document.getElementById('taskAutoStart').addEventListener('input', () => {
+            const val = document.getElementById('taskAutoStart').value;
+            if (val) {
+                document.getElementById('taskDependencies').selectedIndex = -1;
+            }
+        });
+
+        document.getElementById('taskDependencies').addEventListener('change', () => {
+            const sel = document.getElementById('taskDependencies');
+            if (sel.selectedOptions.length > 0) {
+                document.getElementById('taskAutoStart').value = '';
+            }
         });
 
         // Управление режимом шкалы Ганта
