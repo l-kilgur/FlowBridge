@@ -227,6 +227,23 @@
             gap: 15px;
         }
 
+        .toolbar-right {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .toolbar .btn,
+        .toolbar .checkbox-label,
+        .toolbar .gantt-scale,
+        .toolbar .legend {
+            height: 44px;
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+        }
+
         .btn {
             padding: 10px 20px;
             border: none;
@@ -262,6 +279,67 @@
 
         .btn-danger:hover {
             background: #c0392b;
+        }
+
+        .gantt-controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .gantt-controls .checkbox-label {
+            font-size: 13px;
+            color: #555;
+            background: #f8f9fa;
+            border: 1px solid #e0e0e0;
+            padding: 8px 14px;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+
+        .gantt-scale {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #f8f9fa;
+            border: 1px solid #e0e0e0;
+            padding: 6px 14px;
+            border-radius: 10px;
+            font-size: 13px;
+            color: #555;
+        }
+
+        .gantt-scale select {
+            padding: 5px 8px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 13px;
+            background: white;
+            color: #333;
+        }
+
+        .gantt-scale button {
+            padding: 5px 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            background: white;
+            color: #333;
+            cursor: pointer;
+        }
+
+        .gantt-scale button:hover {
+            background: #eee;
+        }
+
+        .gantt-scale span {
+            min-width: 24px;
+            text-align: center;
+            color: #333;
+        }
+
+        #ganttDaysMinus, #ganttDaysPlus, #ganttDaysCount {
+            display: none;
         }
 
         .legend {
@@ -939,26 +1017,7 @@
 <body>
     <div class="header">
         <div class="header-logo">📊 FlowBridge</div>
-        <div class="header-controls">
-                    <div class="project-start-picker">
-                        <label class="checkbox-label" style="color:white;">
-                            <input type="checkbox" id="freezePlan" checked>
-                            Заморозить план
-                        </label>
-                    </div>
-                    <div class="project-start-picker">
-                        <label style="color:white; font-size:13px;">📊 Шкала:</label>
-                        <select id="ganttModeSelect" style="padding:6px 10px; border:none; border-radius:6px; font-size:13px; background:white; color:#333;">
-                            <option value="auto">Авто</option>
-                            <option value="manual">Ручной</option>
-                            <option value="fixed">Фикс (30 дн)</option>
-                        </select>
-                        <button id="ganttDaysMinus" style="display:none; padding:6px 10px; border:none; border-radius:6px; background:white; color:#333; cursor:pointer;">−</button>
-                        <span id="ganttDaysCount" style="display:none; color:white; font-size:13px; min-width:30px; text-align:center;">30</span>
-                        <button id="ganttDaysPlus" style="display:none; padding:6px 10px; border:none; border-radius:6px; background:white; color:#333; cursor:pointer;">+</button>
-                    </div>
-                </div>
-            </div>
+    </div>
 
     <div class="app-body">
         <aside class="sidebar">
@@ -990,22 +1049,41 @@
             <div class="gantt-chart active" id="ganttChart">
                 <div class="toolbar">
                     <button class="btn btn-primary" onclick="openModal()">+ Добавить задачу</button>
-                    <div class="legend">
-                        <div class="legend-item">
-                            <div class="legend-color plan"></div>
-                            <span>План</span>
+                    <div class="toolbar-right">
+                        <div class="gantt-controls">
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="freezePlan" checked>
+                                Заморозить план
+                            </label>
+                            <div class="gantt-scale">
+                                <label>📊 Шкала:</label>
+                                <select id="ganttModeSelect">
+                                    <option value="auto">Авто</option>
+                                    <option value="manual">Ручной</option>
+                                    <option value="fixed">Фикс (30 дн)</option>
+                                </select>
+                                <button id="ganttDaysMinus">−</button>
+                                <span id="ganttDaysCount">30</span>
+                                <button id="ganttDaysPlus">+</button>
+                            </div>
                         </div>
-                        <div class="legend-item">
-                            <div class="legend-color fact"></div>
-                            <span>Факт (в работе)</span>
-                        </div>
-                        <div class="legend-item">
-                            <div class="legend-color done"></div>
-                            <span>Выполнено</span>
-                        </div>
-                        <div class="legend-item">
-                            <div class="legend-color weekend"></div>
-                            <span>Выходные</span>
+                        <div class="legend">
+                            <div class="legend-item">
+                                <div class="legend-color plan"></div>
+                                <span>План</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color fact"></div>
+                                <span>Факт (в работе)</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color done"></div>
+                                <span>Выполнено</span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color weekend"></div>
+                                <span>Выходные</span>
+                            </div>
                         </div>
                     </div>
                 </div>
