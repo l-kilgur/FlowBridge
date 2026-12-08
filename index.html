@@ -622,6 +622,37 @@
         .task-todo { border-left-color: #ffd700; }
         .task-progress { border-left-color: #4a90e2; }
         .task-done { border-left-color: #50c878; }
+        .task-paused { border-left-color: #999; }
+
+        .pause-badge {
+            display: inline-block;
+            background: #e0e0e0;
+            color: #666;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 10px;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+
+        .tracked-hours {
+            font-size: 11px;
+            color: #666;
+        }
+
+        .tracked-hours.active {
+            color: #4a90e2;
+            font-weight: 600;
+        }
+
+        .task-action-btn.pause:hover {
+            background: #ffd700;
+        }
+
+        .task-action-btn.resume:hover {
+            background: #50c878;
+            color: white;
+        }
 
         .task-header-row {
             display: flex;
@@ -1252,6 +1283,16 @@
                             <input type="date" id="taskFactEnd" disabled>
                         </div>
                     </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Накопленное время <span class="auto-hint">🔒 авто</span></label>
+                            <input type="text" id="taskTrackedHours" disabled>
+                        </div>
+                        <div class="form-group">
+                            <label>Статус учёта</label>
+                            <input type="text" id="taskTrackingStatus" disabled>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="form-section">
@@ -1309,12 +1350,12 @@
         }
 
         let tasks = [
-            { id: 1, title: 'Анализ требований', priority: 1, planMode: 'manual', planStart: '2026-12-01', planEnd: '2026-12-05', duration: null, dependencies: [], factStart: '2026-12-01', factEnd: '2026-12-05', reworks: [], status: 'done', skipWeekends: true },
-            { id: 2, title: 'Дизайн интерфейса', priority: 2, planMode: 'auto', planStart: '2026-12-03', planEnd: '2026-12-10', duration: 6, dependencies: [1], factStart: '2026-12-04', factEnd: null, reworks: [], status: 'progress', skipWeekends: true },
-            { id: 3, title: 'Разработка фронтенда', priority: 3, planMode: 'auto', planStart: '2026-12-08', planEnd: '2026-12-18', duration: 9, dependencies: [2], factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: true },
-            { id: 4, title: 'Разработка бэкенда', priority: 4, planMode: 'manual', planStart: '2026-12-10', planEnd: '2026-12-20', duration: null, dependencies: [], factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: false },
-            { id: 5, title: 'Тестирование', priority: 5, planMode: 'auto', planStart: '2026-12-15', planEnd: '2026-12-22', duration: 6, dependencies: [3, 4], factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: true },
-            { id: 6, title: 'Деплой', priority: 6, planMode: 'auto', planStart: '2026-12-20', planEnd: '2026-12-23', duration: 3, dependencies: [5], factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: true }
+            { id: 1, title: 'Анализ требований', priority: 1, planMode: 'manual', planStart: '2026-12-01', planEnd: '2026-12-05', duration: null, dependencies: [], factStart: '2026-12-01', factEnd: '2026-12-05', reworks: [], status: 'done', skipWeekends: true, trackedHours: 4.5, lastActiveAt: null },
+            { id: 2, title: 'Дизайн интерфейса', priority: 2, planMode: 'auto', planStart: '2026-12-03', planEnd: '2026-12-10', duration: 6, dependencies: [1], factStart: '2026-12-04', factEnd: null, reworks: [], status: 'progress', skipWeekends: true, trackedHours: 2.3, lastActiveAt: new Date(Date.now() - 3600000).toISOString() },
+            { id: 3, title: 'Разработка фронтенда', priority: 3, planMode: 'auto', planStart: '2026-12-08', planEnd: '2026-12-18', duration: 9, dependencies: [2], factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: true, trackedHours: 0, lastActiveAt: null },
+            { id: 4, title: 'Разработка бэкенда', priority: 4, planMode: 'manual', planStart: '2026-12-10', planEnd: '2026-12-20', duration: null, dependencies: [], factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: false, trackedHours: 0, lastActiveAt: null },
+            { id: 5, title: 'Тестирование', priority: 5, planMode: 'auto', planStart: '2026-12-15', planEnd: '2026-12-22', duration: 6, dependencies: [3, 4], factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: true, trackedHours: 0, lastActiveAt: null },
+            { id: 6, title: 'Деплой', priority: 6, planMode: 'auto', planStart: '2026-12-20', planEnd: '2026-12-23', duration: 3, dependencies: [5], factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: true, trackedHours: 0, lastActiveAt: null }
         ];
 
         let nextId = 7;
@@ -1413,6 +1454,45 @@
             return count;
         }
 
+        // Округление до 10 минут (0.167 часа)
+        function roundTo10Minutes(hours) {
+            return Math.round(hours * 6) / 6;
+        }
+
+        // Форматирование часов: 2.5 → "2ч 30м", 0.167 → "10м"
+        function formatHours(hours) {
+            if (hours <= 0) return '0м';
+            const totalMinutes = Math.round(hours * 60);
+            const h = Math.floor(totalMinutes / 60);
+            const m = totalMinutes % 60;
+            if (h > 0 && m > 0) return `${h}ч ${m}м`;
+            if (h > 0) return `${h}ч`;
+            return `${m}м`;
+        }
+
+        // Получить текущее накопленное время задачи (с учётом активного сегмента)
+        function getCurrentHours(task) {
+            if (!task.lastActiveAt) return task.trackedHours || 0;
+            const now = Date.now();
+            const active = (now - new Date(task.lastActiveAt).getTime()) / 3600000;
+            return roundTo10Minutes((task.trackedHours || 0) + active);
+        }
+
+        // Старт счётчика
+        function startTracking(task) {
+            task.lastActiveAt = new Date().toISOString();
+        }
+
+        // Стоп счётчика
+        function stopTracking(task) {
+            if (task.lastActiveAt) {
+                const now = Date.now();
+                const active = (now - new Date(task.lastActiveAt).getTime()) / 3600000;
+                task.trackedHours = roundTo10Minutes((task.trackedHours || 0) + active);
+                task.lastActiveAt = null;
+            }
+        }
+
         function recalculateAutoTasks() {
             // Топологическая сортировка для каскадного обновления
             const visited = new Set();
@@ -1495,6 +1575,7 @@
             
             if (view === 'gantt') {
                 document.getElementById('ganttChart').classList.add('active');
+                stopLiveTimer();
                 renderGantt();
             } else {
                 document.getElementById('kanbanBoard').classList.add('active');
@@ -1506,19 +1587,18 @@
         function renderStats() {
             const total = tasks.length;
             const todo = tasks.filter(t => t.status === 'todo').length;
+            const paused = tasks.filter(t => t.status === 'paused').length;
             const progress = tasks.filter(t => t.status === 'progress').length;
             const done = tasks.filter(t => t.status === 'done').length;
 
-            // Обновляем счётчики в легенде Ганта
             const setStat = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
             setStat('statTotal', total);
-            setStat('statTodo', todo);
+            setStat('statTodo', todo + paused);
             setStat('statProgress', progress);
             setStat('statDone', done);
 
-            // Обновляем счётчики в легенде Канбана (дубли)
             setStat('statTotal2', total);
-            setStat('statTodo2', todo);
+            setStat('statTodo2', todo + paused);
             setStat('statProgress2', progress);
             setStat('statDone2', done);
         }
@@ -1738,7 +1818,7 @@
             doneTasks.innerHTML = '';
 
             const sortedTasks = [...tasks].sort((a, b) => a.priority - b.priority);
-            let todoCount = 0, progressCount = 0, doneCount = 0;
+            let todoCount = 0, progressCount = 0, doneCount = 0, pausedCount = 0;
 
             sortedTasks.forEach(task => {
                 const taskEl = createTaskElement(task);
@@ -1746,6 +1826,9 @@
                 if (task.status === 'todo') {
                     todoTasks.appendChild(taskEl);
                     todoCount++;
+                } else if (task.status === 'paused') {
+                    todoTasks.appendChild(taskEl);
+                    pausedCount++;
                 } else if (task.status === 'progress') {
                     progressTasks.appendChild(taskEl);
                     progressCount++;
@@ -1755,21 +1838,39 @@
                 }
             });
 
-            document.getElementById('todoCount').textContent = todoCount;
+            document.getElementById('todoCount').textContent = todoCount + pausedCount;
             document.getElementById('progressCount').textContent = progressCount;
             document.getElementById('doneCount').textContent = doneCount;
 
             initDragAndDrop();
+            startLiveTimer();
         }
 
         function createTaskElement(task) {
             const div = document.createElement('div');
-            div.className = `kanban-task task-${task.status}`;
+            const statusClass = task.status === 'paused' ? 'task-paused' : `task-${task.status}`;
+            div.className = `kanban-task ${statusClass}`;
             div.draggable = true;
             div.dataset.taskId = task.id;
             
             const isOverdue = task.planEnd && new Date(task.planEnd) < new Date(today) && task.status !== 'done';
             const overdueClass = isOverdue ? 'overdue' : '';
+            
+            // Часы
+            const hours = getCurrentHours(task);
+            const hoursDisplay = formatHours(hours);
+            const isActive = task.status === 'progress';
+            
+            // Бейдж паузы
+            const pauseBadge = task.status === 'paused' ? '<span class="pause-badge">На паузе</span>' : '';
+            
+            // Кнопка паузы/возобновления
+            let actionButton = '';
+            if (task.status === 'progress') {
+                actionButton = `<button class="task-action-btn pause" onclick="pauseTask(${task.id})" title="На паузу">⏸</button>`;
+            } else if (task.status === 'paused') {
+                actionButton = `<button class="task-action-btn resume" onclick="resumeTask(${task.id})" title="Возобновить">▶</button>`;
+            }
             
             // Вычисляем позиции для мини-таймлайна
             const allStart = new Date(Math.min(new Date(task.planStart), new Date(task.factStart || task.planStart)));
@@ -1779,7 +1880,7 @@
             const planStartOffset = ((new Date(task.planStart) - allStart) / (1000 * 60 * 60 * 24)) / totalDuration * 100;
             const planWidth = ((new Date(task.planEnd) - new Date(task.planStart)) / (1000 * 60 * 60 * 24)) / totalDuration * 100;
             
-                         const factStart = task.factStart || task.planStart;
+            const factStart = task.factStart || task.planStart;
             const factEnd = task.factEnd || (task.status === 'progress' ? today : task.planEnd);
             const factStartOffset = Math.max(0, ((new Date(factStart) - allStart) / (1000 * 60 * 60 * 24)) / totalDuration * 100);
             const factDuration = Math.max(1, (new Date(factEnd) - new Date(factStart)) / (1000 * 60 * 60 * 24) + 1);
@@ -1788,24 +1889,25 @@
             div.innerHTML = `
                 <div class="task-actions">
                     <button class="task-action-btn" onclick="editTask(${task.id})" title="Редактировать">✏️</button>
+                    ${actionButton}
                     <button class="task-action-btn delete" onclick="deleteTaskById(${task.id})" title="Удалить">🗑️</button>
                 </div>
                 <div class="task-header-row">
-                    <div class="task-title">${task.title}</div>
+                    <div class="task-title">${task.title}${pauseBadge}</div>
                     <div class="task-priority-badge">#${task.priority}</div>
                 </div>
                 
                 <div class="task-timeline">
                     <div class="timeline-label">План vs Факт</div>
                     <div class="timeline-bar-container">
-                                                <div class="timeline-bar plan" style="left: ${planStartOffset}%; width: ${planWidth}%;"></div>
-                        ${task.status !== 'todo' ? `<div class="timeline-bar ${task.status === 'done' ? 'done' : 'fact'}" style="left: ${factStartOffset}%; width: ${factWidth}%;"></div>` : ''}
+                        <div class="timeline-bar plan" style="left: ${planStartOffset}%; width: ${planWidth}%;"></div>
+                        ${task.status !== 'todo' && task.status !== 'paused' ? `<div class="timeline-bar ${task.status === 'done' ? 'done' : 'fact'}" style="left: ${factStartOffset}%; width: ${factWidth}%;"></div>` : ''}
                     </div>
-                                        <div class="timeline-dates">
+                    <div class="timeline-dates">
                         <div class="date-col">
                             <div class="date-col-title">Начало</div>
                             <div class="date-row"><span class="date-cap plan">П</span>${formatDate(task.planStart)}</div>
-                            ${task.status !== 'todo' && task.factStart ? `<div class="date-row"><span class="date-cap fact">Ф</span>${formatDate(task.factStart)}</div>` : ''}
+                            ${task.status !== 'todo' && task.status !== 'paused' && task.factStart ? `<div class="date-row"><span class="date-cap fact">Ф</span>${formatDate(task.factStart)}</div>` : ''}
                         </div>
                         <div class="date-col">
                             <div class="date-col-title">Окончание</div>
@@ -1818,16 +1920,16 @@
                             <div class="timeline-legend-color plan"></div>
                             <span>План</span>
                         </div>
-                        <div class="timeline-legend-item">
+                        ${task.status !== 'todo' && task.status !== 'paused' ? `<div class="timeline-legend-item">
                             <div class="timeline-legend-color ${task.status === 'done' ? 'done' : 'fact'}"></div>
                             <span>${task.status === 'done' ? 'Выполнено' : 'Факт'}</span>
-                        </div>
+                        </div>` : ''}
                     </div>
                 </div>
                 
-                                <div class="task-meta-row">
+                <div class="task-meta-row">
                     <span class="task-meta-item">${task.skipWeekends ? '📅 С вых.' : '📅 Без вых.'}</span>
-                    <span class="task-meta-item">⏱ ${daysBetween(task.planStart, task.planEnd, task.skipWeekends)} дн.</span>
+                    <span class="task-meta-item tracked-hours ${isActive ? 'active' : ''}" data-task-id="${task.id}">⏱ ${hoursDisplay}</span>
                     ${task.reworks && task.reworks.length > 0 ? `<span class="task-meta-item rework-badge" title="Итерации: ${task.reworks.map(r => `${formatDate(r.start)} — ${formatDate(r.end)}`).join(', ')}">↻ ${task.reworks.length} дор.</span>` : ''}
                 </div>
             `;
@@ -1867,18 +1969,72 @@
             });
         }
 
-                function updateTaskStatus(taskId, newStatus) {
+        let liveTimer = null;
+
+        function pauseTask(taskId) {
+            updateTaskStatus(taskId, 'paused');
+        }
+
+        function resumeTask(taskId) {
+            updateTaskStatus(taskId, 'progress');
+        }
+
+        function startLiveTimer() {
+            if (liveTimer) clearInterval(liveTimer);
+            liveTimer = setInterval(() => {
+                const activeTask = tasks.find(t => t.status === 'progress');
+                if (activeTask) {
+                    const el = document.querySelector(`.tracked-hours[data-task-id="${activeTask.id}"]`);
+                    if (el) {
+                        const hours = getCurrentHours(activeTask);
+                        el.textContent = `⏱ ${formatHours(hours)}`;
+                    }
+                }
+            }, 1000);
+        }
+
+        function stopLiveTimer() {
+            if (liveTimer) {
+                clearInterval(liveTimer);
+                liveTimer = null;
+            }
+        }
+
+        function updateTaskStatus(taskId, newStatus) {
             const task = tasks.find(t => t.id === taskId);
             if (!task) return;
+            
+            // WIP-лимит: в progress только одна задача
+            if (newStatus === 'progress') {
+                const activeTask = tasks.find(t => t.status === 'progress');
+                if (activeTask && activeTask.id !== taskId) {
+                    // Показываем диалог с вариантами
+                    const choice = confirm(`В работе уже есть задача "${activeTask.title}".\n\nОК — отправить её в To Do\nОтмена — отменить перемещение`);
+                    if (choice) {
+                        updateTaskStatus(activeTask.id, 'todo');
+                    } else {
+                        return;
+                    }
+                }
+            }
             
             // Если уходим из Done — сохраняем текущий цикл в историю
             if (task.status === 'done' && task.factStart && task.factEnd) {
                 task.reworks.push({ start: task.factStart, end: task.factEnd });
             }
             
+            const oldStatus = task.status;
             task.status = newStatus;
             
-            if (newStatus === 'todo') {
+            // Логика счётчика
+            if (oldStatus === 'progress' && newStatus !== 'progress') {
+                stopTracking(task);
+            }
+            if (newStatus === 'progress' && oldStatus !== 'progress') {
+                startTracking(task);
+            }
+            
+            if (newStatus === 'todo' || newStatus === 'paused') {
                 task.factStart = null;
                 task.factEnd = null;
             } else if (newStatus === 'progress') {
@@ -1942,6 +2098,14 @@
                     document.getElementById('taskPlanEnd').value = task.planEnd;
                     document.getElementById('taskFactStart').value = task.factStart || '';
                     document.getElementById('taskFactEnd').value = task.factEnd || '';
+                    document.getElementById('taskTrackedHours').value = formatHours(getCurrentHours(task));
+                    const statusMap = {
+                        'todo': 'Не начата',
+                        'progress': 'В работе (таймер идёт)',
+                        'paused': 'На паузе',
+                        'done': 'Завершена'
+                    };
+                    document.getElementById('taskTrackingStatus').value = statusMap[task.status] || '';
                     document.getElementById('taskSkipWeekends').checked = task.skipWeekends;
                     setPlanModeUI(task.planMode || 'manual');
                     document.getElementById('taskDuration').value = task.duration || '';
@@ -1952,6 +2116,8 @@
                 }
             } else {
                 modalTitle.textContent = 'Новая задача';
+                document.getElementById('taskTrackedHours').value = '0м';
+                document.getElementById('taskTrackingStatus').value = 'Не начата';
                 document.getElementById('taskPlanStart').value = today;
                 document.getElementById('taskPlanEnd').value = addDays(today, 3, false);
                 document.getElementById('taskPriority').value = tasks.length + 1;
@@ -2034,9 +2200,16 @@
 
             if (taskId) {
                 const task = tasks.find(t => t.id === parseInt(taskId));
-                if (task) Object.assign(task, taskData);
+                if (task) {
+                    // Сохраняем счётчик — он управляется только через drag&drop и кнопки
+                    const savedHours = task.trackedHours;
+                    const savedActive = task.lastActiveAt;
+                    Object.assign(task, taskData);
+                    task.trackedHours = savedHours;
+                    task.lastActiveAt = savedActive;
+                }
             } else {
-                tasks.push({ id: nextId++, ...taskData });
+                tasks.push({ id: nextId++, ...taskData, trackedHours: 0, lastActiveAt: null });
             }
             
             recalculateAutoTasks();
