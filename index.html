@@ -135,10 +135,10 @@
             color: white;
             padding: 15px 20px;
             display: flex;
-            justify-content: space-between;
+            justify-content: flex-start;
             align-items: center;
             flex-wrap: wrap;
-            gap: 15px;
+            gap: 0;
         }
 
         .header-logo {
@@ -147,6 +147,8 @@
             display: flex;
             align-items: center;
             gap: 10px;
+            width: 220px;
+            flex-shrink: 0;
         }
 
         .header-controls {
@@ -154,6 +156,48 @@
             gap: 15px;
             align-items: center;
             flex-wrap: wrap;
+        }
+
+        .project-selector {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            background: rgba(255,255,255,0.2);
+            padding: 8px 15px;
+            border-radius: 10px;
+            margin-left: 30px;
+        }
+
+        .project-selector select {
+            padding: 6px 10px;
+            border: none;
+            border-radius: 6px;
+            font-size: 13px;
+            background: white;
+            color: #333;
+            cursor: pointer;
+            min-width: 200px;
+        }
+
+        .btn-project-add, .btn-project-delete {
+            padding: 6px 10px;
+            border: none;
+            border-radius: 6px;
+            background: white;
+            color: #333;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .btn-project-add:hover {
+            background: #50c878;
+            color: white;
+        }
+
+        .btn-project-delete:hover {
+            background: #e74c3c;
+            color: white;
         }
 
         .project-start-picker {
@@ -1065,6 +1109,12 @@
 <body>
     <div class="header">
         <div class="header-logo">📊 FlowBridge</div>
+        <div class="project-selector">
+            <select id="projectSelect" onchange="switchProject(parseInt(this.value))">
+            </select>
+            <button class="btn-project-add" onclick="createProject()" title="Новый проект">+</button>
+            <button class="btn-project-delete" onclick="deleteProject()" title="Удалить проект">🗑</button>
+        </div>
     </div>
 
     <div class="app-body">
@@ -1333,10 +1383,47 @@
     <script>
         const today = new Date().toISOString().split('T')[0];
 
+        let projects = [];
+        let currentProjectId = null;
+        let ganttDays = 30;
+        let ganttMode = 'auto';
+
+        // Локальные переменные для совместимости со всем кодом
+        let tasks = [];
+        let nextId = 1;
+
+        function getCurrentProject() {
+            return projects.find(p => p.id === currentProjectId);
+        }
+
+        function getTasks() {
+            const project = getCurrentProject();
+            return project ? project.tasks : [];
+        }
+
+        // Синхронизация: проект → локальные переменные
+        function loadFromProject() {
+            const project = getCurrentProject();
+            if (project) {
+                tasks = project.tasks;
+                nextId = project.nextId;
+            }
+        }
+
+        // Синхронизация: локальные переменные → проект
+        function syncToProject() {
+            const project = getCurrentProject();
+            if (project) {
+                project.tasks = tasks;
+                project.nextId = nextId;
+            }
+        }
+
         function saveState() {
+            syncToProject(); // Сохраняем изменения в текущий проект
             const state = {
-                tasks: tasks,
-                nextId: nextId,
+                projects: projects,
+                currentProjectId: currentProjectId,
                 freezePlan: document.getElementById('freezePlan').checked,
                 ganttMode: ganttMode,
                 ganttDays: ganttDays
@@ -1349,8 +1436,19 @@
             if (saved) {
                 try {
                     const state = JSON.parse(saved);
-                    if (state.tasks) tasks = state.tasks;
-                    if (state.nextId) nextId = state.nextId;
+                    // Миграция: если есть старый формат (tasks), конвертируем
+                    if (state.tasks && !state.projects) {
+                        projects = [{
+                            id: 1,
+                            name: 'Проект по умолчанию',
+                            tasks: state.tasks,
+                            nextId: state.nextId || 7
+                        }];
+                        currentProjectId = 1;
+                    } else if (state.projects) {
+                        projects = state.projects;
+                        currentProjectId = state.currentProjectId || projects[0].id;
+                    }
                     if (typeof state.freezePlan !== 'undefined') document.getElementById('freezePlan').checked = state.freezePlan;
                     if (state.ganttMode) {
                         ganttMode = state.ganttMode;
@@ -1365,7 +1463,8 @@
             return false;
         }
 
-        let tasks = [
+        // Дефолтные задачи для нового проекта
+        const defaultTasks = [
             { id: 1, title: 'Анализ требований', priority: 1, planMode: 'manual', planStart: '2026-12-01', planEnd: '2026-12-05', duration: null, dependencies: [], factStart: '2026-12-01', factEnd: '2026-12-05', reworks: [], status: 'done', skipWeekends: true, trackedHours: 4.5, lastActiveAt: null },
             { id: 2, title: 'Дизайн интерфейса', priority: 2, planMode: 'auto', planStart: '2026-12-03', planEnd: '2026-12-10', duration: 6, dependencies: [1], factStart: '2026-12-04', factEnd: null, reworks: [], status: 'progress', skipWeekends: true, trackedHours: 2.3, lastActiveAt: new Date(Date.now() - 3600000).toISOString() },
             { id: 3, title: 'Разработка фронтенда', priority: 3, planMode: 'auto', planStart: '2026-12-08', planEnd: '2026-12-18', duration: 9, dependencies: [2], factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: true, trackedHours: 0, lastActiveAt: null },
@@ -1374,9 +1473,79 @@
             { id: 6, title: 'Деплой', priority: 6, planMode: 'auto', planStart: '2026-12-20', planEnd: '2026-12-23', duration: 3, dependencies: [5], factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: true, trackedHours: 0, lastActiveAt: null }
         ];
 
-        let nextId = 7;
-        let ganttDays = 30;
-        let ganttMode = 'auto'; // 'auto' | 'manual' | 'fixed'
+        // Загружаем сохранённое состояние или создаём первый проект
+        if (!loadState()) {
+            projects = [{
+                id: 1,
+                name: 'Проект по умолчанию',
+                tasks: JSON.parse(JSON.stringify(defaultTasks)),
+                nextId: 7
+            }];
+            currentProjectId = 1;
+        }
+        loadFromProject(); // Загружаем задачи текущего проекта в локальные переменные
+
+        function renderProjectSelector() {
+            const select = document.getElementById('projectSelect');
+            select.innerHTML = '';
+            projects.forEach(project => {
+                const option = document.createElement('option');
+                option.value = project.id;
+                option.textContent = project.name;
+                if (project.id === currentProjectId) option.selected = true;
+                select.appendChild(option);
+            });
+        }
+
+        function createProject() {
+            const name = prompt('Название нового проекта:');
+            if (!name || !name.trim()) return;
+            
+            const newId = Math.max(...projects.map(p => p.id)) + 1;
+            projects.push({
+                id: newId,
+                name: name.trim(),
+                tasks: [],
+                nextId: 1
+            });
+            currentProjectId = newId;
+            loadFromProject();
+            renderProjectSelector();
+            saveState();
+            renderGantt();
+            renderKanban();
+            renderStats();
+        }
+
+        function switchProject(projectId) {
+            if (projectId === currentProjectId) return;
+            currentProjectId = projectId;
+            loadFromProject();
+            saveState();
+            renderGantt();
+            renderKanban();
+            renderStats();
+        }
+
+        function deleteProject() {
+            if (projects.length <= 1) {
+                alert('Нельзя удалить последний проект');
+                return;
+            }
+            const project = getCurrentProject();
+            if (!confirm(`Удалить проект "${project.name}"? Все задачи будут удалены.`)) return;
+            
+            projects = projects.filter(p => p.id !== currentProjectId);
+            currentProjectId = projects[0].id;
+            loadFromProject();
+            renderProjectSelector();
+            saveState();
+            renderGantt();
+            renderKanban();
+            renderStats();
+        }
+
+        renderProjectSelector(); // Инициализация селектора
 
         function calculateGanttDays() {
             const projectStart = getProjectStart();
@@ -1407,9 +1576,6 @@
             const diff = Math.ceil((maxDate - minDate) / (1000 * 60 * 60 * 24));
             return Math.max(30, diff + 5);
         }
-
-        // Загружаем сохранённое состояние
-        loadState();
 
         // Автоматический расчёт старта проекта
         function getProjectStart() {
@@ -1544,13 +1710,13 @@
                     }
                 });
                 
-                // Если нет предшественников или у них нет дат - используем свой planStart или getProjectStart
-                if (!latestEnd) {
-                    latestEnd = task.planStart || getProjectStart();
+                // Если есть предшественники — старт на следующий день после их окончания.
+                // Если нет — это якорь, его план начала задаёт пользователь (не трогаем).
+                if (latestEnd) {
+                    task.planStart = addDays(latestEnd, 1, task.skipWeekends);
+                } else if (!task.planStart) {
+                    task.planStart = getProjectStart();
                 }
-                
-                // planStart = latestEnd + 1 день (с учётом выходных)
-                task.planStart = addDays(latestEnd, 1, task.skipWeekends);
                 
                 // planEnd = planStart + duration - 1 день
                 if (task.duration) {
