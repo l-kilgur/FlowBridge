@@ -374,6 +374,7 @@
         }
 
         .legend-color.fact { background: #4a90e2; }
+        .legend-color.paused { background: #999; }
         .legend-color.done { background: #50c878; }
         .legend-color.weekend { background: #fff5f5; border: 1px solid #ffcccc; }
 
@@ -493,6 +494,7 @@
         .status-planned { background: #ffd700; }
         .status-progress { background: #4a90e2; }
         .status-done { background: #50c878; }
+        .status-paused { background: #999; }
 
         .gantt-cell {
             height: 50px;
@@ -538,6 +540,11 @@
 
         .bar-done {
             background: linear-gradient(135deg, #50c878 0%, #6dd591 100%);
+            top: 24px;
+        }
+
+        .bar-paused {
+            background: linear-gradient(135deg, #999 0%, #bbb 100%);
             top: 24px;
         }
 
@@ -1120,6 +1127,10 @@
                                 <span>Факт: <b id="statProgress">0</b></span>
                             </div>
                             <div class="legend-item">
+                                <div class="legend-color paused"></div>
+                                <span>На паузе: <b id="statPaused">0</b></span>
+                            </div>
+                            <div class="legend-item">
                                 <div class="legend-color done"></div>
                                 <span>Выполнено: <b id="statDone">0</b></span>
                             </div>
@@ -1150,6 +1161,10 @@
                             <div class="legend-item">
                                 <div class="legend-color fact"></div>
                                 <span>Факт: <b id="statProgress2">0</b></span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color paused"></div>
+                                <span>На паузе: <b id="statPaused2">0</b></span>
                             </div>
                             <div class="legend-item">
                                 <div class="legend-color done"></div>
@@ -1215,6 +1230,7 @@
                             <label>Статус <span class="auto-hint">🔒 авто</span></label>
                             <select id="taskStatus" disabled>
                                 <option value="todo">To Do (План)</option>
+                                <option value="paused">На паузе</option>
                                 <option value="progress">In Progress (Факт)</option>
                                 <option value="done">Done (Выполнено)</option>
                             </select>
@@ -1593,13 +1609,15 @@
 
             const setStat = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
             setStat('statTotal', total);
-            setStat('statTodo', todo + paused);
+            setStat('statTodo', todo);
             setStat('statProgress', progress);
+            setStat('statPaused', paused);
             setStat('statDone', done);
 
             setStat('statTotal2', total);
-            setStat('statTodo2', todo + paused);
+            setStat('statTodo2', todo);
             setStat('statProgress2', progress);
+            setStat('statPaused2', paused);
             setStat('statDone2', done);
         }
 
@@ -1798,7 +1816,8 @@
                     
                     if (visibleStart < days && visibleDuration > 0) {
                         const factBar = document.createElement('div');
-                        factBar.className = `gantt-bar ${task.status === 'done' ? 'bar-done' : 'bar-fact'}`;
+                        const barClass = task.status === 'done' ? 'bar-done' : task.status === 'paused' ? 'bar-paused' : 'bar-fact';
+                        factBar.className = `gantt-bar ${barClass}`;
                         factBar.style.left = `${labelWidth + visibleStart * (cellWidth + gap) + 2}px`;
                         factBar.style.width = `${visibleDuration * (cellWidth + gap) - 4}px`;
                         factBar.title = `Факт: ${formatDate(factStart)} — ${formatDate(factEnd)}`;
@@ -2004,6 +2023,11 @@
             const task = tasks.find(t => t.id === taskId);
             if (!task) return;
             
+            // Перенос из In Progress в To Do = "На паузе"
+            if (newStatus === 'todo' && task.status === 'progress') {
+                newStatus = 'paused';
+            }
+            
             // WIP-лимит: в progress только одна задача
             if (newStatus === 'progress') {
                 const activeTask = tasks.find(t => t.status === 'progress');
@@ -2034,9 +2058,13 @@
                 startTracking(task);
             }
             
-            if (newStatus === 'todo' || newStatus === 'paused') {
+            if (newStatus === 'todo') {
                 task.factStart = null;
                 task.factEnd = null;
+            } else if (newStatus === 'paused') {
+                // Пауза: фиксируем даты на момент остановки, счётчик сохранён
+                if (!task.factStart) task.factStart = today;
+                task.factEnd = today;
             } else if (newStatus === 'progress') {
                 task.factEnd = null;
                 if (!task.factStart) task.factStart = today;
