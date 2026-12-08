@@ -247,6 +247,10 @@
             border-radius: 5px 0 0 5px;
             display: flex;
             align-items: center;
+            position: sticky;
+            left: 0;
+            z-index: 6;
+            box-shadow: 2px 0 4px rgba(0,0,0,0.06);
         }
 
         .gantt-day-header {
@@ -296,8 +300,10 @@
             align-items: center;
             gap: 10px;
             font-size: 13px;
-            position: relative;
-            z-index: 2;
+            position: sticky;
+            left: 0;
+            z-index: 6;
+            box-shadow: 2px 0 4px rgba(0,0,0,0.06);
         }
 
         .task-priority {
@@ -1018,8 +1024,8 @@
                     <div class="form-section-title">Настройки</div>
                     <div class="form-group">
                         <label class="checkbox-label">
-                            <input type="checkbox" id="taskSkipWeekends" checked>
-                            Не учитывать выходные дни при расчёте
+                            <input type="checkbox" id="taskSkipWeekends">
+                            Учитывать выходные дни при расчёте
                         </label>
                     </div>
                 </div>
@@ -1564,7 +1570,7 @@
                 </div>
                 
                                 <div class="task-meta-row">
-                    <span class="task-meta-item">${task.skipWeekends ? '📅 Без вых.' : '📅 С вых.'}</span>
+                    <span class="task-meta-item">${task.skipWeekends ? '📅 С вых.' : '📅 Без вых.'}</span>
                     <span class="task-meta-item">⏱ ${daysBetween(task.planStart, task.planEnd, task.skipWeekends)} дн.</span>
                     ${task.reworks && task.reworks.length > 0 ? `<span class="task-meta-item rework-badge" title="Итерации: ${task.reworks.map(r => `${formatDate(r.start)} — ${formatDate(r.end)}`).join(', ')}">↻ ${task.reworks.length} дор.</span>` : ''}
                 </div>
@@ -1691,7 +1697,7 @@
                 document.getElementById('taskPlanStart').value = today;
                 document.getElementById('taskPlanEnd').value = addDays(today, 3, false);
                 document.getElementById('taskPriority').value = tasks.length + 1;
-                document.getElementById('taskSkipWeekends').checked = true;
+                document.getElementById('taskSkipWeekends').checked = false;
                 setPlanModeUI('manual');
                 document.getElementById('taskDuration').value = 3;
                 populateDependencies(null, []);
