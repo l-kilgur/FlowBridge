@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ProjectFlow - Гант + Канбан</title>
+    <title>FlowBridge — Гант + Канбан</title>
     <style>
         * {
             margin: 0;
@@ -13,24 +13,127 @@
 
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 20px;
-        }
-
-        .container {
-            max-width: 1600px;
-            margin: 0 auto;
-            background: white;
-            border-radius: 20px;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            background: #f5f6fa;
+            height: 100vh;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
             overflow: hidden;
         }
+
+        .app-body {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+            background: white;
+        }
+
+        .sidebar {
+            width: 240px;
+            background: linear-gradient(180deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            height: 100%;
+            overflow-y: auto;
+            transition: width 0.3s;
+        }
+
+        .sidebar-nav {
+            flex: 1;
+            padding: 10px 0;
+        }
+
+        .sidebar-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 20px;
+            background: transparent;
+            border: none;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            width: 100%;
+            text-align: left;
+            transition: all 0.2s;
+        }
+
+        .sidebar-item:hover {
+            background: rgba(255,255,255,0.1);
+        }
+
+        .sidebar-item.active {
+            background: rgba(255,255,255,0.2);
+            border-left: 3px solid white;
+        }
+
+        .sidebar-item.placeholder {
+            opacity: 0.5;
+            cursor: default;
+        }
+
+        .sidebar-icon {
+            font-size: 16px;
+            width: 20px;
+            text-align: center;
+        }
+
+        .sidebar-footer {
+            border-top: 1px solid rgba(255,255,255,0.1);
+            padding: 10px 0;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            padding: 12px;
+            background: transparent;
+            border: none;
+            color: white;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+
+        .sidebar-toggle:hover {
+            background: rgba(255,255,255,0.1);
+        }
+
+        .sidebar.collapsed .sidebar-footer .sidebar-item {
+            justify-content: center;
+            padding: 12px;
+        }
+
+        .sidebar.collapsed {
+            width: 60px;
+        }
+
+        .sidebar.collapsed .sidebar-item span:not(.sidebar-icon),
+        .sidebar.collapsed .sidebar-toggle span:not(.sidebar-icon) {
+            display: none;
+        }
+
+        .sidebar.collapsed .sidebar-item {
+            justify-content: center;
+            padding: 12px;
+        }
+
+        .sidebar.collapsed .sidebar-toggle {
+            transform: rotate(180deg);
+        }
+
+
 
         .header {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
-            padding: 25px 30px;
+            padding: 15px 20px;
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -38,8 +141,8 @@
             gap: 15px;
         }
 
-        .header h1 {
-            font-size: 26px;
+        .header-logo {
+            font-size: 20px;
             font-weight: 600;
             display: flex;
             align-items: center;
@@ -51,31 +154,6 @@
             gap: 15px;
             align-items: center;
             flex-wrap: wrap;
-        }
-
-        .view-switcher {
-            display: flex;
-            gap: 5px;
-            background: rgba(255,255,255,0.2);
-            padding: 5px;
-            border-radius: 10px;
-        }
-
-        .view-btn {
-            padding: 10px 20px;
-            border: none;
-            background: transparent;
-            color: white;
-            cursor: pointer;
-            border-radius: 8px;
-            font-size: 14px;
-            font-weight: 500;
-            transition: all 0.3s;
-        }
-
-        .view-btn.active {
-            background: white;
-            color: #667eea;
         }
 
         .project-start-picker {
@@ -102,6 +180,9 @@
         }
 
         .content {
+            flex: 1;
+            overflow: auto;
+            min-width: 0;
             padding: 30px;
         }
 
@@ -856,34 +937,51 @@
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="header">
-            <h1>📊 ProjectFlow</h1>
-            <div class="header-controls">
-                <!-- Старт проекта теперь вычисляется автоматически -->
-                <div class="project-start-picker">
-                    <label class="checkbox-label" style="color:white;">
-                        <input type="checkbox" id="freezePlan" checked>
-                        Заморозить план
-                    </label>
-                </div>
-                <div class="project-start-picker">
-                    <label style="color:white; font-size:13px;">📊 Шкала:</label>
-                    <select id="ganttModeSelect" style="padding:6px 10px; border:none; border-radius:6px; font-size:13px; background:white; color:#333;">
-                        <option value="auto">Авто</option>
-                        <option value="manual">Ручной</option>
-                        <option value="fixed">Фикс (30 дн)</option>
-                    </select>
-                    <button id="ganttDaysMinus" style="display:none; padding:6px 10px; border:none; border-radius:6px; background:white; color:#333; cursor:pointer;">−</button>
-                    <span id="ganttDaysCount" style="display:none; color:white; font-size:13px; min-width:30px; text-align:center;">30</span>
-                    <button id="ganttDaysPlus" style="display:none; padding:6px 10px; border:none; border-radius:6px; background:white; color:#333; cursor:pointer;">+</button>
-                </div>
-                <div class="view-switcher">
-                    <button class="view-btn active" onclick="switchView('gantt')">Диаграмма Ганта</button>
-                    <button class="view-btn" onclick="switchView('kanban')">Доска Канбан</button>
+    <div class="header">
+        <div class="header-logo">📊 FlowBridge</div>
+        <div class="header-controls">
+                    <div class="project-start-picker">
+                        <label class="checkbox-label" style="color:white;">
+                            <input type="checkbox" id="freezePlan" checked>
+                            Заморозить план
+                        </label>
+                    </div>
+                    <div class="project-start-picker">
+                        <label style="color:white; font-size:13px;">📊 Шкала:</label>
+                        <select id="ganttModeSelect" style="padding:6px 10px; border:none; border-radius:6px; font-size:13px; background:white; color:#333;">
+                            <option value="auto">Авто</option>
+                            <option value="manual">Ручной</option>
+                            <option value="fixed">Фикс (30 дн)</option>
+                        </select>
+                        <button id="ganttDaysMinus" style="display:none; padding:6px 10px; border:none; border-radius:6px; background:white; color:#333; cursor:pointer;">−</button>
+                        <span id="ganttDaysCount" style="display:none; color:white; font-size:13px; min-width:30px; text-align:center;">30</span>
+                        <button id="ganttDaysPlus" style="display:none; padding:6px 10px; border:none; border-radius:6px; background:white; color:#333; cursor:pointer;">+</button>
+                    </div>
                 </div>
             </div>
-        </div>
+
+    <div class="app-body">
+        <aside class="sidebar">
+            <nav class="sidebar-nav">
+                <button class="sidebar-item active" data-view="gantt" onclick="switchView('gantt')">
+                    <span class="sidebar-icon">📊</span>
+                    <span>Диаграмма Ганта</span>
+                </button>
+                <button class="sidebar-item" data-view="kanban" onclick="switchView('kanban')">
+                    <span class="sidebar-icon">📋</span>
+                    <span>Доска Канбан</span>
+                </button>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="sidebar-item placeholder">
+                    <span class="sidebar-icon">⚙️</span>
+                    <span>Настройки</span>
+                </div>
+                <button class="sidebar-toggle" onclick="toggleSidebar()">
+                    <span class="sidebar-icon">◀</span>
+                </button>
+            </div>
+        </aside>
 
         <div class="content">
             <div class="stats-bar" id="statsBar"></div>
@@ -931,7 +1029,7 @@
                     </div>
                     <div id="progressTasks"></div>
                 </div>
-                <div class="kanban-column column-done">
+                 <div class="kanban-column column-done">
                     <div class="kanban-column-header">
                         <span>✅ Done</span>
                         <span class="task-count" id="doneCount">0</span>
@@ -1271,15 +1369,15 @@
         }
 
         function switchView(view) {
-            document.querySelectorAll('.view-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.sidebar-item[data-view]').forEach(btn => btn.classList.remove('active'));
+            const target = document.querySelector(`.sidebar-item[data-view="${view}"]`);
+            if (target) target.classList.add('active');
             document.querySelectorAll('.gantt-chart, .kanban-board').forEach(el => el.classList.remove('active'));
             
             if (view === 'gantt') {
-                document.querySelector('.view-btn:first-child').classList.add('active');
                 document.getElementById('ganttChart').classList.add('active');
                 renderGantt();
             } else {
-                document.querySelector('.view-btn:last-child').classList.add('active');
                 document.getElementById('kanbanBoard').classList.add('active');
                 renderKanban();
             }
@@ -1898,6 +1996,21 @@
             renderGantt();
             saveState();
         });
+
+        function toggleSidebar() {
+            const sidebar = document.querySelector('.sidebar');
+            sidebar.classList.toggle('collapsed');
+            localStorage.setItem('sidebar_collapsed', sidebar.classList.contains('collapsed'));
+            setTimeout(() => {
+                renderGantt();
+                renderKanban();
+            }, 310);
+        }
+
+        // Восстанавливаем состояние сайдбара
+        if (localStorage.getItem('sidebar_collapsed') === 'true') {
+            document.querySelector('.sidebar').classList.add('collapsed');
+        }
 
         renderGantt();
         renderKanban();
