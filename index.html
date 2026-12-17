@@ -325,6 +325,24 @@
             background: #c0392b;
         }
 
+        .btn-warning {
+            background: #e67e22;
+            color: white;
+        }
+
+        .btn-warning:hover {
+            background: #d35400;
+        }
+
+        .btn-success {
+            background: #50c878;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #3da85e;
+        }
+
         .gantt-controls {
             display: flex;
             align-items: center;
@@ -419,6 +437,8 @@
 
         .legend-color.fact { background: #4a90e2; }
         .legend-color.paused { background: #999; }
+        .legend-color.rework { background: #e67e22; }
+        .legend-color.review { background: #f39c12; }
         .legend-color.done { background: #50c878; }
         .legend-color.weekend { background: #fff5f5; border: 1px solid #ffcccc; }
 
@@ -539,6 +559,8 @@
         .status-progress { background: #4a90e2; }
         .status-done { background: #50c878; }
         .status-paused { background: #999; }
+        .status-rework { background: #e67e22; }
+        .status-review { background: #f39c12; }
 
         .gantt-cell {
             height: 50px;
@@ -674,17 +696,21 @@
         .task-progress { border-left-color: #4a90e2; }
         .task-done { border-left-color: #50c878; }
         .task-paused { border-left-color: #999; }
+        .task-rework { border-left-color: #e67e22; }
+        .task-review { border-left-color: #f39c12; }
 
-        .pause-badge {
+        .pause-badge, .state-badge {
             display: inline-block;
-            background: #e0e0e0;
-            color: #666;
             padding: 2px 6px;
             border-radius: 4px;
             font-size: 10px;
             font-weight: 600;
             margin-left: 8px;
         }
+
+        .pause-badge { background: #e0e0e0; color: #666; }
+        .state-badge.rework { background: #ffe0cc; color: #b35c00; }
+        .state-badge.review { background: #ffe9b3; color: #996600; }
 
         .tracked-hours {
             font-size: 11px;
@@ -702,6 +728,21 @@
 
         .task-action-btn.resume:hover {
             background: #50c878;
+            color: white;
+        }
+
+        .task-action-btn.approve:hover {
+            background: #50c878;
+            color: white;
+        }
+
+        .task-action-btn.reject:hover {
+            background: #e67e22;
+            color: white;
+        }
+
+        .task-action-btn.resume-work:hover {
+            background: #4a90e2;
             color: white;
         }
 
@@ -1246,6 +1287,14 @@
                                 <span>На паузе: <b id="statPaused">0</b></span>
                             </div>
                             <div class="legend-item">
+                                <div class="legend-color rework"></div>
+                                <span>На доработку: <b id="statRework">0</b></span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color review"></div>
+                                <span>На проверке: <b id="statReview">0</b></span>
+                            </div>
+                            <div class="legend-item">
                                 <div class="legend-color done"></div>
                                 <span>Выполнено: <b id="statDone">0</b></span>
                             </div>
@@ -1280,6 +1329,14 @@
                             <div class="legend-item">
                                 <div class="legend-color paused"></div>
                                 <span>На паузе: <b id="statPaused2">0</b></span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color rework"></div>
+                                <span>На доработку: <b id="statRework2">0</b></span>
+                            </div>
+                            <div class="legend-item">
+                                <div class="legend-color review"></div>
+                                <span>На проверке: <b id="statReview2">0</b></span>
                             </div>
                             <div class="legend-item">
                                 <div class="legend-color done"></div>
@@ -1350,7 +1407,9 @@
                             <select id="taskStatus" disabled>
                                 <option value="todo">To Do (План)</option>
                                 <option value="paused">На паузе</option>
+                                <option value="rework">На доработку</option>
                                 <option value="progress">In Progress (Факт)</option>
+                                <option value="review">На проверке</option>
                                 <option value="done">Done (Выполнено)</option>
                             </select>
                         </div>
@@ -1441,6 +1500,8 @@
                 <div class="modal-buttons">
                     <button type="button" class="btn btn-secondary" onclick="closeModal()">Отмена</button>
                     <button type="button" class="btn btn-danger" id="deleteBtn" onclick="deleteTask()" style="display:none;">Удалить</button>
+                    <button type="button" class="btn btn-warning" id="rejectBtn" onclick="rejectFromModal()" style="display:none;">На доработку</button>
+                    <button type="button" class="btn btn-success" id="approveBtn" onclick="approveFromModal()" style="display:none;">Принять</button>
                     <button type="submit" class="btn btn-primary">Сохранить</button>
                 </div>
             </form>
@@ -1837,7 +1898,9 @@
             const total = tasks.length;
             const todo = tasks.filter(t => t.status === 'todo').length;
             const paused = tasks.filter(t => t.status === 'paused').length;
+            const rework = tasks.filter(t => t.status === 'rework').length;
             const progress = tasks.filter(t => t.status === 'progress').length;
+            const review = tasks.filter(t => t.status === 'review').length;
             const done = tasks.filter(t => t.status === 'done').length;
 
             const setStat = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
@@ -1845,12 +1908,16 @@
             setStat('statTodo', todo);
             setStat('statProgress', progress);
             setStat('statPaused', paused);
+            setStat('statRework', rework);
+            setStat('statReview', review);
             setStat('statDone', done);
 
             setStat('statTotal2', total);
             setStat('statTodo2', todo);
             setStat('statProgress2', progress);
             setStat('statPaused2', paused);
+            setStat('statRework2', rework);
+            setStat('statReview2', review);
             setStat('statDone2', done);
         }
 
@@ -2070,7 +2137,7 @@
             doneTasks.innerHTML = '';
 
             const sortedTasks = [...tasks].sort((a, b) => a.priority - b.priority);
-            let todoCount = 0, progressCount = 0, doneCount = 0, pausedCount = 0;
+            let todoCount = 0, progressCount = 0, doneCount = 0, pausedCount = 0, reworkCount = 0, reviewCount = 0;
 
             sortedTasks.forEach(task => {
                 const taskEl = createTaskElement(task);
@@ -2081,18 +2148,24 @@
                 } else if (task.status === 'paused') {
                     todoTasks.appendChild(taskEl);
                     pausedCount++;
+                } else if (task.status === 'rework') {
+                    todoTasks.appendChild(taskEl);
+                    reworkCount++;
                 } else if (task.status === 'progress') {
                     progressTasks.appendChild(taskEl);
                     progressCount++;
+                } else if (task.status === 'review') {
+                    doneTasks.appendChild(taskEl);
+                    reviewCount++;
                 } else if (task.status === 'done') {
                     doneTasks.appendChild(taskEl);
                     doneCount++;
                 }
             });
 
-            document.getElementById('todoCount').textContent = todoCount + pausedCount;
+            document.getElementById('todoCount').textContent = todoCount + pausedCount + reworkCount;
             document.getElementById('progressCount').textContent = progressCount;
-            document.getElementById('doneCount').textContent = doneCount;
+            document.getElementById('doneCount').textContent = doneCount + reviewCount;
 
             initDragAndDrop();
             startLiveTimer();
@@ -2110,15 +2183,25 @@
             const hoursDisplay = formatHours(hours);
             const isActive = task.status === 'progress';
             
-            // Бейдж паузы
-            const pauseBadge = task.status === 'paused' ? '<span class="pause-badge">На паузе</span>' : '';
+            // Бейдж статуса
+            let statusBadge = '';
+            if (task.status === 'paused') statusBadge = '<span class="pause-badge">На паузе</span>';
+            else if (task.status === 'rework') statusBadge = '<span class="state-badge rework">На доработку</span>';
+            else if (task.status === 'review') statusBadge = '<span class="state-badge review">На проверке</span>';
             
-            // Кнопка паузы/возобновления
+            // Кнопки действий в зависимости от статуса
             let actionButton = '';
             if (task.status === 'progress') {
                 actionButton = `<button class="task-action-btn pause" onclick="pauseTask(${task.id})" title="На паузу">⏸</button>`;
             } else if (task.status === 'paused') {
                 actionButton = `<button class="task-action-btn resume" onclick="resumeTask(${task.id})" title="Возобновить">▶</button>`;
+            } else if (task.status === 'review') {
+                actionButton = `
+                    <button class="task-action-btn approve" onclick="approveTask(${task.id})" title="Принять">✓</button>
+                    <button class="task-action-btn reject" onclick="rejectTask(${task.id})" title="Отклонить">✗</button>
+                `;
+            } else if (task.status === 'rework') {
+                actionButton = `<button class="task-action-btn resume-work" onclick="resumeWorkTask(${task.id})" title="В работу">▶</button>`;
             }
             
             const isOverdue = task.planEnd && new Date(task.planEnd) < new Date(today) && task.status !== 'done';
@@ -2131,7 +2214,7 @@
                     <button class="task-action-btn delete" onclick="deleteTaskById(${task.id})" title="Удалить">🗑️</button>
                 </div>
                 <div class="task-header-row">
-                    <div class="task-title">${task.title}${pauseBadge}</div>
+                    <div class="task-title">${task.title}${statusBadge}</div>
                     <div class="task-priority-badge">#${task.priority}</div>
                 </div>
                 <div class="timeline-dates">
@@ -2183,7 +2266,7 @@
                     e.preventDefault();
                     const taskId = parseInt(e.dataTransfer.getData('text/plain'));
                     const newStatus = column.classList.contains('column-todo') ? 'todo' :
-                                     column.classList.contains('column-progress') ? 'progress' : 'done';
+                                     column.classList.contains('column-progress') ? 'progress' : 'review';
                     updateTaskStatus(taskId, newStatus);
                 });
             });
@@ -2196,6 +2279,34 @@
         }
 
         function resumeTask(taskId) {
+            updateTaskStatus(taskId, 'progress');
+        }
+
+        function approveTask(taskId) {
+            updateTaskStatus(taskId, 'done');
+        }
+
+        function rejectTask(taskId) {
+            updateTaskStatus(taskId, 'rework');
+        }
+
+        function approveFromModal() {
+            const taskId = parseInt(document.getElementById('taskId').value);
+            if (taskId) {
+                approveTask(taskId);
+                closeModal();
+            }
+        }
+
+        function rejectFromModal() {
+            const taskId = parseInt(document.getElementById('taskId').value);
+            if (taskId) {
+                rejectTask(taskId);
+                closeModal();
+            }
+        }
+
+        function resumeWorkTask(taskId) {
             updateTaskStatus(taskId, 'progress');
         }
 
@@ -2227,6 +2338,14 @@
             // Перенос из In Progress в To Do = "На паузе"
             if (newStatus === 'todo' && task.status === 'progress') {
                 newStatus = 'paused';
+            }
+            // Перенос из Done/Review в To Do = "На доработку"
+            if (newStatus === 'todo' && (task.status === 'done' || task.status === 'review')) {
+                newStatus = 'rework';
+            }
+            // Перенос из In Progress в Done = "На проверке"
+            if (newStatus === 'done' && task.status === 'progress') {
+                newStatus = 'review';
             }
             
             // WIP-лимит: в progress только одна задача
@@ -2264,6 +2383,17 @@
                 task.factEnd = null;
             } else if (newStatus === 'paused') {
                 // Пауза: фиксируем даты на момент остановки, счётчик сохранён
+                if (!task.factStart) task.factStart = today;
+                task.factEnd = today;
+            } else if (newStatus === 'review') {
+                // На проверке: работа завершена, счётчик остановлен
+                if (!task.factStart) task.factStart = today;
+                task.factEnd = today;
+            } else if (newStatus === 'rework') {
+                // На доработку: отклонили — фиксируем цикл в историю
+                if (task.factStart && task.factEnd) {
+                    task.reworks.push({ start: task.factStart, end: task.factEnd });
+                }
                 if (!task.factStart) task.factStart = today;
                 task.factEnd = today;
             } else if (newStatus === 'progress') {
@@ -2333,6 +2463,8 @@
                         'todo': 'Не начата',
                         'progress': 'В работе (таймер идёт)',
                         'paused': 'На паузе',
+                        'rework': 'На доработку',
+                        'review': 'На проверке',
                         'done': 'Завершена'
                     };
                     document.getElementById('taskTrackingStatus').value = statusMap[task.status] || '';
@@ -2343,6 +2475,9 @@
                     document.getElementById('taskAutoStart').value = (task.planMode === 'auto' && task.planStart && !hasDeps) ? task.planStart : '';
                     populateDependencies(task.id, task.dependencies || []);
                     deleteBtn.style.display = 'inline-block';
+                    const isReview = task.status === 'review';
+                    document.getElementById('approveBtn').style.display = isReview ? 'inline-block' : 'none';
+                    document.getElementById('rejectBtn').style.display = isReview ? 'inline-block' : 'none';
                 }
             } else {
                 modalTitle.textContent = 'Новая задача';
@@ -2358,6 +2493,8 @@
                 document.getElementById('taskAutoStart').value = '';
                 populateDependencies(null, []);
                 deleteBtn.style.display = 'none';
+                document.getElementById('approveBtn').style.display = 'none';
+                document.getElementById('rejectBtn').style.display = 'none';
             }
             
             modal.classList.add('active');
