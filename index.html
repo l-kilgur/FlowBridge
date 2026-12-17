@@ -712,6 +712,25 @@
             margin-bottom: 10px;
         }
 
+        .task-description {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 10px;
+            padding: 8px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            line-height: 1.4;
+            max-height: 80px;
+            overflow: hidden;
+        }
+
+        .task-description img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 4px;
+            margin: 5px 0;
+        }
+
         .task-title {
             font-weight: 600;
             color: #333;
@@ -958,7 +977,7 @@
             padding: 30px;
             border-radius: 15px;
             width: 100%;
-            max-width: 550px;
+            max-width: 1100px;
             max-height: 90vh;
             overflow-y: auto;
         }
@@ -1006,12 +1025,23 @@
             align-items: end;
         }
         
-        .form-row .form-group {
+        .form-row-4 {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr 1fr;
+            gap: 15px;
+            align-items: end;
+        }
+        
+        .form-row .form-group,
+        .form-row-3 .form-group,
+        .form-row-4 .form-group {
             display: flex;
             flex-direction: column;
         }
         
-        .form-row .form-group label {
+        .form-row .form-group label,
+        .form-row-3 .form-group label,
+        .form-row-4 .form-group label {
             min-height: 32px;
             display: flex;
             align-items: center;
@@ -1030,19 +1060,54 @@
         }
 
         .form-group input,
-        .form-group select {
+        .form-group select,
+        .form-group textarea {
             width: 100%;
             padding: 10px;
             border: 2px solid #e0e0e0;
             border-radius: 8px;
             font-size: 14px;
             transition: border-color 0.3s;
+            font-family: inherit;
         }
 
         .form-group input:focus,
-        .form-group select:focus {
+        .form-group select:focus,
+        .form-group textarea:focus {
             outline: none;
             border-color: #667eea;
+        }
+
+        .rich-editor {
+            width: 100%;
+            min-height: 120px;
+            max-height: 300px;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: inherit;
+            overflow-y: auto;
+            background: white;
+            line-height: 1.5;
+        }
+
+        .rich-editor:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .rich-editor:empty:before {
+            content: attr(data-placeholder);
+            color: #999;
+        }
+
+        .rich-editor img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 4px;
+            margin: 8px 0;
+            display: block;
         }
 
                .form-group input[type="checkbox"] {
@@ -1271,12 +1336,16 @@
                         <label>Название задачи *</label>
                         <input type="text" id="taskTitle" required>
                     </div>
+                    <div class="form-group">
+                        <label>Описание задачи</label>
+                        <div id="taskDescription" class="rich-editor" contenteditable="true" data-placeholder="Описание задачи. Можно вставить изображение из буфера (Ctrl+V)" style="min-height: 150px;"></div>
+                    </div>
                     <div class="form-row">
                         <div class="form-group">
                             <label>Очередность (приоритет) *</label>
                             <input type="number" id="taskPriority" min="1" value="1" required>
                         </div>
-                                                <div class="form-group">
+                        <div class="form-group">
                             <label>Статус <span class="auto-hint">🔒 авто</span></label>
                             <select id="taskStatus" disabled>
                                 <option value="todo">To Do (План)</option>
@@ -1339,7 +1408,7 @@
 
                                 <div class="form-section">
                     <div class="form-section-title">⚙️ Фактические сроки <span class="auto-hint">🔒 авто</span></div>
-                    <div class="form-row">
+                    <div class="form-row-4">
                         <div class="form-group">
                             <label>Факт начала</label>
                             <input type="date" id="taskFactStart" disabled>
@@ -1348,10 +1417,8 @@
                             <label>Факт окончания</label>
                             <input type="date" id="taskFactEnd" disabled>
                         </div>
-                    </div>
-                    <div class="form-row">
                         <div class="form-group">
-                            <label>Накопленное время <span class="auto-hint">🔒 авто</span></label>
+                            <label>Накоплено <span class="auto-hint">🔒</span></label>
                             <input type="text" id="taskTrackedHours" disabled>
                         </div>
                         <div class="form-group">
@@ -1465,12 +1532,12 @@
 
         // Дефолтные задачи для нового проекта
         const defaultTasks = [
-            { id: 1, title: 'Анализ требований', priority: 1, planMode: 'manual', planStart: '2026-12-01', planEnd: '2026-12-05', duration: null, dependencies: [], factStart: '2026-12-01', factEnd: '2026-12-05', reworks: [], status: 'done', skipWeekends: true, trackedHours: 4.5, lastActiveAt: null },
-            { id: 2, title: 'Дизайн интерфейса', priority: 2, planMode: 'auto', planStart: '2026-12-03', planEnd: '2026-12-10', duration: 6, dependencies: [1], factStart: '2026-12-04', factEnd: null, reworks: [], status: 'progress', skipWeekends: true, trackedHours: 2.3, lastActiveAt: new Date(Date.now() - 3600000).toISOString() },
-            { id: 3, title: 'Разработка фронтенда', priority: 3, planMode: 'auto', planStart: '2026-12-08', planEnd: '2026-12-18', duration: 9, dependencies: [2], factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: true, trackedHours: 0, lastActiveAt: null },
-            { id: 4, title: 'Разработка бэкенда', priority: 4, planMode: 'manual', planStart: '2026-12-10', planEnd: '2026-12-20', duration: null, dependencies: [], factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: false, trackedHours: 0, lastActiveAt: null },
-            { id: 5, title: 'Тестирование', priority: 5, planMode: 'auto', planStart: '2026-12-15', planEnd: '2026-12-22', duration: 6, dependencies: [3, 4], factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: true, trackedHours: 0, lastActiveAt: null },
-            { id: 6, title: 'Деплой', priority: 6, planMode: 'auto', planStart: '2026-12-20', planEnd: '2026-12-23', duration: 3, dependencies: [5], factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: true, trackedHours: 0, lastActiveAt: null }
+            { id: 1, title: 'Анализ требований', description: '', priority: 1, planMode: 'manual', planStart: '2026-12-01', planEnd: '2026-12-05', duration: null, dependencies: [], factStart: '2026-12-01', factEnd: '2026-12-05', reworks: [], status: 'done', skipWeekends: true, trackedHours: 4.5, lastActiveAt: null },
+            { id: 2, title: 'Дизайн интерфейса', description: '', priority: 2, planMode: 'auto', planStart: '2026-12-03', planEnd: '2026-12-10', duration: 6, dependencies: [1], factStart: '2026-12-04', factEnd: null, reworks: [], status: 'progress', skipWeekends: true, trackedHours: 2.3, lastActiveAt: new Date(Date.now() - 3600000).toISOString() },
+            { id: 3, title: 'Разработка фронтенда', description: '', priority: 3, planMode: 'auto', planStart: '2026-12-08', planEnd: '2026-12-18', duration: 9, dependencies: [2], factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: true, trackedHours: 0, lastActiveAt: null },
+            { id: 4, title: 'Разработка бэкенда', description: '', priority: 4, planMode: 'manual', planStart: '2026-12-10', planEnd: '2026-12-20', duration: null, dependencies: [], factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: false, trackedHours: 0, lastActiveAt: null },
+            { id: 5, title: 'Тестирование', description: '', priority: 5, planMode: 'auto', planStart: '2026-12-15', planEnd: '2026-12-22', duration: 6, dependencies: [3, 4], factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: true, trackedHours: 0, lastActiveAt: null },
+            { id: 6, title: 'Деплой', description: '', priority: 6, planMode: 'auto', planStart: '2026-12-20', planEnd: '2026-12-23', duration: 3, dependencies: [5], factStart: null, factEnd: null, reworks: [], status: 'todo', skipWeekends: true, trackedHours: 0, lastActiveAt: null }
         ];
 
         // Загружаем сохранённое состояние или создаём первый проект
@@ -2038,9 +2105,6 @@
             div.draggable = true;
             div.dataset.taskId = task.id;
             
-            const isOverdue = task.planEnd && new Date(task.planEnd) < new Date(today) && task.status !== 'done';
-            const overdueClass = isOverdue ? 'overdue' : '';
-            
             // Часы
             const hours = getCurrentHours(task);
             const hoursDisplay = formatHours(hours);
@@ -2057,19 +2121,8 @@
                 actionButton = `<button class="task-action-btn resume" onclick="resumeTask(${task.id})" title="Возобновить">▶</button>`;
             }
             
-            // Вычисляем позиции для мини-таймлайна
-            const allStart = new Date(Math.min(new Date(task.planStart), new Date(task.factStart || task.planStart)));
-            const allEnd = new Date(Math.max(new Date(task.planEnd), new Date(task.factEnd || task.planEnd)));
-            const totalDuration = (allEnd - allStart) / (1000 * 60 * 60 * 24);
-            
-            const planStartOffset = ((new Date(task.planStart) - allStart) / (1000 * 60 * 60 * 24)) / totalDuration * 100;
-            const planWidth = ((new Date(task.planEnd) - new Date(task.planStart)) / (1000 * 60 * 60 * 24)) / totalDuration * 100;
-            
-            const factStart = task.factStart || task.planStart;
-            const factEnd = task.factEnd || (task.status === 'progress' ? today : task.planEnd);
-            const factStartOffset = Math.max(0, ((new Date(factStart) - allStart) / (1000 * 60 * 60 * 24)) / totalDuration * 100);
-            const factDuration = Math.max(1, (new Date(factEnd) - new Date(factStart)) / (1000 * 60 * 60 * 24) + 1);
-            const factWidth = (factDuration / totalDuration) * 100;
+            const isOverdue = task.planEnd && new Date(task.planEnd) < new Date(today) && task.status !== 'done';
+            const overdueClass = isOverdue ? 'overdue' : '';
             
             div.innerHTML = `
                 <div class="task-actions">
@@ -2081,34 +2134,16 @@
                     <div class="task-title">${task.title}${pauseBadge}</div>
                     <div class="task-priority-badge">#${task.priority}</div>
                 </div>
-                
-                <div class="task-timeline">
-                    <div class="timeline-label">План vs Факт</div>
-                    <div class="timeline-bar-container">
-                        <div class="timeline-bar plan" style="left: ${planStartOffset}%; width: ${planWidth}%;"></div>
-                        ${task.status !== 'todo' && task.status !== 'paused' ? `<div class="timeline-bar ${task.status === 'done' ? 'done' : 'fact'}" style="left: ${factStartOffset}%; width: ${factWidth}%;"></div>` : ''}
+                <div class="timeline-dates">
+                    <div class="date-col">
+                        <div class="date-col-title">Начало</div>
+                        <div class="date-row"><span class="date-cap plan">П</span>${formatDate(task.planStart)}</div>
+                        ${task.status !== 'todo' && task.status !== 'paused' && task.factStart ? `<div class="date-row"><span class="date-cap fact">Ф</span>${formatDate(task.factStart)}</div>` : ''}
                     </div>
-                    <div class="timeline-dates">
-                        <div class="date-col">
-                            <div class="date-col-title">Начало</div>
-                            <div class="date-row"><span class="date-cap plan">П</span>${formatDate(task.planStart)}</div>
-                            ${task.status !== 'todo' && task.status !== 'paused' && task.factStart ? `<div class="date-row"><span class="date-cap fact">Ф</span>${formatDate(task.factStart)}</div>` : ''}
-                        </div>
-                        <div class="date-col">
-                            <div class="date-col-title">Окончание</div>
-                            <div class="date-row ${overdueClass}"><span class="date-cap plan">П</span>${formatDate(task.planEnd)}</div>
-                            ${task.status === 'done' && task.factEnd ? `<div class="date-row"><span class="date-cap done">Ф</span>${formatDate(task.factEnd)}</div>` : ''}
-                        </div>
-                    </div>
-                    <div class="timeline-legend">
-                        <div class="timeline-legend-item">
-                            <div class="timeline-legend-color plan"></div>
-                            <span>План</span>
-                        </div>
-                        ${task.status !== 'todo' && task.status !== 'paused' ? `<div class="timeline-legend-item">
-                            <div class="timeline-legend-color ${task.status === 'done' ? 'done' : 'fact'}"></div>
-                            <span>${task.status === 'done' ? 'Выполнено' : 'Факт'}</span>
-                        </div>` : ''}
+                    <div class="date-col">
+                        <div class="date-col-title">Окончание</div>
+                        <div class="date-row ${overdueClass}"><span class="date-cap plan">П</span>${formatDate(task.planEnd)}</div>
+                        ${task.status === 'done' && task.factEnd ? `<div class="date-row"><span class="date-cap done">Ф</span>${formatDate(task.factEnd)}</div>` : ''}
                     </div>
                 </div>
                 
@@ -2286,6 +2321,7 @@
                     modalTitle.textContent = 'Редактировать задачу';
                     document.getElementById('taskId').value = task.id;
                     document.getElementById('taskTitle').value = task.title;
+                    document.getElementById('taskDescription').innerHTML = task.description || '';
                     document.getElementById('taskPriority').value = task.priority;
                     document.getElementById('taskStatus').value = task.status;
                     document.getElementById('taskPlanStart').value = task.planStart;
@@ -2310,6 +2346,7 @@
                 }
             } else {
                 modalTitle.textContent = 'Новая задача';
+                document.getElementById('taskDescription').innerHTML = '';
                 document.getElementById('taskTrackedHours').value = '0м';
                 document.getElementById('taskTrackingStatus').value = 'Не начата';
                 document.getElementById('taskPlanStart').value = today;
@@ -2380,6 +2417,7 @@
             const autoStart = document.getElementById('taskAutoStart').value || null;
             const taskData = {
                 title: document.getElementById('taskTitle').value,
+                description: document.getElementById('taskDescription').innerHTML,
                 priority: parseInt(document.getElementById('taskPriority').value),
                 status: document.getElementById('taskStatus').value,
                 planMode: planMode,
@@ -2446,6 +2484,41 @@
             const sel = document.getElementById('taskDependencies');
             if (sel.selectedOptions.length > 0) {
                 document.getElementById('taskAutoStart').value = '';
+            }
+        });
+
+        // Обработка вставки изображений из буфера в contenteditable
+        document.getElementById('taskDescription').addEventListener('paste', (e) => {
+            const items = e.clipboardData.items;
+            for (let item of items) {
+                if (item.type.startsWith('image/')) {
+                    e.preventDefault();
+                    const blob = item.getAsFile();
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        const editor = document.getElementById('taskDescription');
+                        const img = document.createElement('img');
+                        img.src = event.target.result;
+                        img.style.maxWidth = '100%';
+                        
+                        const selection = window.getSelection();
+                        if (selection.rangeCount > 0) {
+                            const range = selection.getRangeAt(0);
+                            range.deleteContents();
+                            range.insertNode(img);
+                            // Переместить курсор после изображения
+                            range.setStartAfter(img);
+                            range.setEndAfter(img);
+                            selection.removeAllRanges();
+                            selection.addRange(range);
+                        } else {
+                            editor.appendChild(img);
+                        }
+                        editor.appendChild(document.createElement('br'));
+                    };
+                    reader.readAsDataURL(blob);
+                    break;
+                }
             }
         });
 
