@@ -1556,7 +1556,12 @@
                 ganttMode: ganttMode,
                 ganttDays: ganttDays
             };
-            localStorage.setItem('flowbridge_state', JSON.stringify(state));
+            try {
+                localStorage.setItem('flowbridge_state', JSON.stringify(state));
+            } catch (e) {
+                console.error('Ошибка сохранения состояния:', e);
+                alert('Хранилище переполнено: изменения не сохранены. Удалите ненужные задачи или изображения из описаний и попробуйте снова.');
+            }
         }
 
         function loadState() {
@@ -2390,8 +2395,9 @@
                 if (!task.factStart) task.factStart = today;
                 task.factEnd = today;
             } else if (newStatus === 'rework') {
-                // На доработку: отклонили — фиксируем цикл в историю
-                if (task.factStart && task.factEnd) {
+                // На доработку: отклонили — фиксируем цикл в историю.
+                // Из done цикл уже записан блоком «уходим из Done» выше — не дублируем.
+                if (oldStatus !== 'done' && task.factStart && task.factEnd) {
                     task.reworks.push({ start: task.factStart, end: task.factEnd });
                 }
                 if (!task.factStart) task.factStart = today;
@@ -2520,6 +2526,11 @@
         function deleteTaskById(taskId) {
             if (confirm('Удалить задачу?')) {
                 tasks = tasks.filter(t => t.id !== taskId);
+                tasks.forEach(t => {
+                    if (t.dependencies) t.dependencies = t.dependencies.filter(id => id !== taskId);
+                });
+                syncToProject();
+                saveState();
                 renderKanban();
                 renderGantt();
                 renderStats();
